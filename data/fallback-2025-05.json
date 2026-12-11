@@ -1,0 +1,480 @@
+{
+  "fecha_referencia": "2025-05",
+  "mes_referencia": "may-25",
+  "fuente": "cached_reference",
+  "actualizado_en": "2026-12-11T18:50:01.702Z",
+  "origen_url": "https://plas-tic.org/estudios-de-mercado/",
+  "categorias": [
+    {
+      "id": "papel-y-carton",
+      "nombre": "Papel y cartón",
+      "materiales": [
+        {
+          "id": "papel_carton_suelto",
+          "nombre": "Cartón suelto",
+          "precio_kg": 606,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel carton suelto",
+            "carton suelto",
+            "carton"
+          ]
+        },
+        {
+          "id": "papel_carton_compactado",
+          "nombre": "Cartón compactado",
+          "precio_kg": 695,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel carton compactado",
+            "carton compactado"
+          ]
+        },
+        {
+          "id": "papel_plegadiza_suelta",
+          "nombre": "Plegadiza suelta",
+          "precio_kg": 500,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel plegadiza suelta",
+            "plegadiza suelta"
+          ]
+        },
+        {
+          "id": "papel_plegadiza_compactada",
+          "nombre": "Plegadiza compactada",
+          "precio_kg": 800,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel plegadiza compactada",
+            "plegadiza compactada"
+          ]
+        },
+        {
+          "id": "papel_archivo_blanco",
+          "nombre": "Archivo blanco",
+          "precio_kg": 984,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel archivo blanco",
+            "archivo blanco"
+          ]
+        },
+        {
+          "id": "papel_archivo_mezclado",
+          "nombre": "Archivo mezclado",
+          "precio_kg": 904,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel archivo mezclado",
+            "archivo mezclado"
+          ]
+        },
+        {
+          "id": "papel_periodico",
+          "nombre": "Periódico",
+          "precio_kg": 585,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel periodico",
+            "periodico"
+          ]
+        },
+        {
+          "id": "papel_tetrapack",
+          "nombre": "Tetrapack",
+          "precio_kg": 352,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel tetrapack",
+            "tetrapack"
+          ]
+        },
+        {
+          "id": "papel_plegadiza_primera",
+          "nombre": "Plegadiza de primera (blanca)",
+          "precio_kg": 256,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel plegadiza primera",
+            "plegadiza de primera blanca"
+          ]
+        },
+        {
+          "id": "papel_plegadiza_segunda",
+          "nombre": "Plegadiza de segunda (café)",
+          "precio_kg": 263,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "papel plegadiza segunda",
+            "plegadiza de segunda cafe"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vidrio",
+      "nombre": "Vidrio",
+      "materiales": [
+        {
+          "id": "vidrio_entero",
+          "nombre": "Vidrio entero",
+          "precio_kg": 170,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "vidrio entero",
+            "vidrio"
+          ]
+        },
+        {
+          "id": "vidrio_separado_colores",
+          "nombre": "Vidrio separado por colores y destruido",
+          "precio_kg": 228,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "vidrio separado colores",
+            "vidrio separado por colores y destruido",
+            "separado por colores y destruido",
+            "vidrio separado",
+            "vidrio por colores"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pet",
+      "nombre": "PET",
+      "materiales": [
+        {
+          "id": "pet_cristal_sin_compactar",
+          "nombre": "PET cristal sin compactar",
+          "precio_kg": 2765,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet cristal sin compactar",
+            "cristal sin compactar",
+            "pet sin compactar"
+          ]
+        },
+        {
+          "id": "pet_cristal_por_beneficiar",
+          "nombre": "PET cristal por beneficiar",
+          "precio_kg": 2250,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet cristal por beneficiar",
+            "cristal por beneficiar",
+            "pet por beneficiar"
+          ]
+        },
+        {
+          "id": "pet_cristal_compactado",
+          "nombre": "PET cristal compactado",
+          "precio_kg": 2512,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet cristal compactado",
+            "cristal compactado",
+            "pet compactado"
+          ]
+        },
+        {
+          "id": "pet_verde",
+          "nombre": "PET verde",
+          "precio_kg": 843,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet verde",
+            "verde"
+          ]
+        },
+        {
+          "id": "pet_ambar",
+          "nombre": "PET ámbar",
+          "precio_kg": 708,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet ambar",
+            "ambar"
+          ]
+        },
+        {
+          "id": "pet_aceite_aseo",
+          "nombre": "PET aceite o aseo",
+          "precio_kg": 507,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet aceite aseo",
+            "pet aceite o aseo",
+            "aceite o aseo"
+          ]
+        },
+        {
+          "id": "pet_lamina_bandejas",
+          "nombre": "PET lámina (bandejas)",
+          "precio_kg": 620,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet lamina bandejas",
+            "lamina bandejas"
+          ]
+        },
+        {
+          "id": "pet_cristal_suelto",
+          "nombre": "PET cristal suelto",
+          "precio_kg": 2132,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "pet cristal suelto",
+            "cristal suelto",
+            "pet suelto",
+            "pet cristal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plastico-rigido",
+      "nombre": "Plástico rígido",
+      "materiales": [
+        {
+          "id": "rigido_soplado_blanco",
+          "nombre": "Plástico rígido soplado blanco",
+          "precio_kg": 1300,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "rigido soplado blanco",
+            "plastico rigido soplado blanco",
+            "natural blanco",
+            "soplado blanco",
+            "hdpe blanco",
+            "rigido blanco"
+          ]
+        },
+        {
+          "id": "rigido_soplado_color",
+          "nombre": "Plástico rígido soplado color",
+          "precio_kg": 1252,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "rigido soplado color",
+            "plastico rigido soplado color",
+            "mezclado de colores",
+            "soplado color",
+            "hdpe color",
+            "rigido color"
+          ]
+        },
+        {
+          "id": "rigido_pasta_vasija",
+          "nombre": "Plástico rígido pasta/vasija",
+          "precio_kg": 1273,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "rigido pasta vasija",
+            "plastico rigido pasta vasija",
+            "pasta vasija",
+            "pasta y vasija"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plastico-flexible",
+      "nombre": "Plástico flexible",
+      "materiales": [
+        {
+          "id": "flexible_color_pe",
+          "nombre": "Plástico flexible color (PE)",
+          "precio_kg": 729,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible color pe",
+            "plastico flexible color pe",
+            "plastico color pe",
+            "pe color",
+            "flexible color"
+          ]
+        },
+        {
+          "id": "flexible_retal_limpio_pe",
+          "nombre": "Plástico flexible retal limpio (PE)",
+          "precio_kg": 1165,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible retal limpio pe",
+            "plastico flexible retal limpio pe",
+            "retal limpio transparente pos industrial o comercial pe",
+            "retal limpio",
+            "retal limpio pe",
+            "pe retal limpio"
+          ]
+        },
+        {
+          "id": "flexible_retal_sucio_pe",
+          "nombre": "Plástico flexible retal sucio (PE)",
+          "precio_kg": 1009,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible retal sucio pe",
+            "plastico flexible retal sucio pe",
+            "retal sucio transparente pos industrial o comercial pe",
+            "retal sucio",
+            "retal sucio pe"
+          ]
+        },
+        {
+          "id": "flexible_pp_monomaterial",
+          "nombre": "PP monomaterial",
+          "precio_kg": 350,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible pp monomaterial",
+            "pp monomaterial",
+            "pp",
+            "polipropileno monomaterial"
+          ]
+        },
+        {
+          "id": "flexible_chirrion",
+          "nombre": "PP laminado / chirrión",
+          "precio_kg": 279,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible chirrion",
+            "pp laminado chirrion",
+            "flexible metalizado y o no metalizado tipo chirrion",
+            "chirrion",
+            "pp laminado",
+            "laminado chirrion",
+            "pp chirrion"
+          ]
+        },
+        {
+          "id": "flexible_mezclado",
+          "nombre": "Mezclado de plásticos flexibles",
+          "precio_kg": 765,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "flexible mezclado",
+            "mezclado de plasticos flexibles",
+            "mezclado flexible"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "otros-plasticos",
+      "nombre": "Otros plásticos",
+      "materiales": [
+        {
+          "id": "otros_ps_laminas",
+          "nombre": "PS láminas, neveras y bloques",
+          "precio_kg": 500,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "otros ps laminas",
+            "ps laminas neveras y bloques",
+            "ps laminas neveras bloques",
+            "ps laminas",
+            "ps neveras",
+            "ps bloques"
+          ]
+        },
+        {
+          "id": "otros_ps_envases",
+          "nombre": "PS envases y empaques (icopor)",
+          "precio_kg": 375,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "otros ps envases",
+            "ps envases y empaques icopor",
+            "ps envases y empaques",
+            "ps icopor",
+            "icopor",
+            "ps envases",
+            "ps empaques",
+            "icopor ps"
+          ]
+        },
+        {
+          "id": "otros_pvc_tuberia",
+          "nombre": "PVC tubería",
+          "precio_kg": 701,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "otros pvc tuberia",
+            "pvc tuberia",
+            "pvc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "metales",
+      "nombre": "Metales",
+      "materiales": [
+        {
+          "id": "metal_chatarra",
+          "nombre": "Chatarra ferrosa",
+          "precio_kg": 833,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "metal chatarra",
+            "chatarra ferrosa",
+            "chatarra"
+          ]
+        },
+        {
+          "id": "metal_lata_aluminio",
+          "nombre": "Lata / aluminio de empaque",
+          "precio_kg": 6486,
+          "moneda": "COP",
+          "unidad": "kg",
+          "aliases": [
+            "metal lata aluminio",
+            "lata aluminio de empaque",
+            "lata aluminio de empaque clausen",
+            "lata",
+            "aluminio",
+            "lata aluminio"
+          ]
+        }
+      ]
+    }
+  ],
+  "notas": "Fallback estático generado desde la página de Estudios de mercado de plas-tic.org. Se usa cuando el scrape en vivo falla o supera el timeout."
+}

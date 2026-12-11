@@ -1,0 +1,29 @@
+{
+  "name": "econova-reto2-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API REST de economía circular: precios de referencia de reciclaje y cálculo de lotes B2B para Cartagena",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "verify": "node scripts/verify.js",
+    "test": "node scripts/verify.js",
+    "seed": "node scripts/seed-fallback.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "reciclaje",
+    "economia-circular",
+    "cartagena",
+    "api",
+    "express"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2"
+  }
+}
