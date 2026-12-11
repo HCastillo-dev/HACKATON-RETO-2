@@ -10,7 +10,8 @@ y expone endpoints para calcular el precio y el reparto de valor de un lote.
 
 - **Node.js 18+** (probado con Node 22) + **Express 4**
 - `cors` habilitado para todos los orígenes
-- Sin base de datos: caché en memoria + archivo JSON local con TTL de 12 h
+- Almacén unificado `DataStore`: JSON local por defecto o Supabase opcional
+- Supabase con acceso solo desde el backend y funciones SQL transaccionales
 - Fallback estático con los datos reales de **mayo 2025** (`data/fallback-2025-05.json`)
 - Parser propio del HTML: lee los `data-settings` de Chart.js embebidos por Elementor/JetElements
 
@@ -20,25 +21,43 @@ y expone endpoints para calcular el precio y el reparto de valor de un lote.
 npm install
 npm start          # frontend + API: http://localhost:3000
 npm run dev        # recarga automática
-npm run verify     # prueba ambos endpoints contra un servidor efímero
+npm test           # pruebas de API y flujos locales
 ```
 
 ### Frontend
 
-La demo se sirve en `http://localhost:3000` junto con la API. Para ejecutar la interfaz
-sin levantar el backend (usa los precios de respaldo y cálculos locales), ejecuta
-`npm run frontend` y abre `http://localhost:4173`.
+El frontend ofrece cuatro portales independientes por hash: Inicio, Reciclador, Organización
+y Empresa. Reciclador y Organización piden cédula; el catálogo empresarial es de acceso libre.
+Los mapas usan Leaflet y Leaflet.heat desde CDN. Las compras directas y ofertas B2B se registran
+en el almacén activo.
 
-La aplicación consulta `GET /api/precios` y `POST /api/marketplace/calcular-lote`.
-Si la API no está disponible, utiliza `data/fallback-2025-05.json` y replica localmente
-el cálculo de subtotal, tasa de impacto, Puntos Verdes y VBA. La URL de la API se configura
-con la variable de entorno `API_URL` (por defecto `http://localhost:3000/api`).
+Para servir solo los archivos de interfaz en `http://localhost:4173`, usa `npm run frontend`;
+la API de datos debe seguir activa en `http://localhost:3000`. Configura `API_URL` si la API se
+encuentra en otra dirección.
 
-La demo permite cambiar entre Inicio, Reciclador, Organización y Empresas sin iniciar sesión.
-Los lotes, canjes y compras son demostrativos y se mantienen en memoria durante la sesión;
-la compra permite imprimir o guardar el certificado como PDF desde el navegador.
+### Persistencia local o Supabase
 
-Variables opcionales (ver `.env.example`): `PORT`, `FUENTE_URL`, `SCRAPE_TIMEOUT_MS`, `CACHE_TTL_HORAS`.
+Por defecto, `USE_SUPABASE=false` guarda usuarios, lotes, ofertas, canjes y reportes en
+`data/local-store.json` (archivo ignorado por Git, sin datos de muestra). `LOCAL_STORE_FILE`
+permite cambiar esa ruta. Para usar Supabase:
+
+1. Ejecuta [supabase/schema.sql](./supabase/schema.sql) en el SQL Editor del proyecto.
+2. Configura `USE_SUPABASE=true`, `SUPABASE_URL` y `SUPABASE_ANON_KEY` en el entorno del servidor.
+3. Reinicia `npm start`; si faltan las variables requeridas, el servidor falla con un mensaje claro.
+
+El cliente Supabase solo se instancia en el backend. El frontend nunca recibe la clave. La
+configuración de cédula funciona como identificación de demo, no como autenticación fuerte; antes
+de exponer los portales con datos personales en producción se debe agregar autenticación y RLS
+vinculado al usuario autenticado.
+
+El mapa incluye siete puntos críticos de Cartagena y reportes creados en la plataforma. Se consultó
+el catálogo de datos.gov.co y no se encontró un conjunto de reportes de residuos para Cartagena;
+si se identifica uno, `DATOS_GOV_DATASET_ID` permite configurar su recurso Socrata. Sin este valor,
+los reportes dinámicos son los registros de entregas y reportes ambientales de la plataforma.
+
+Variables opcionales (ver `.env.example`): `PORT`, `API_URL`, `USE_SUPABASE`, `SUPABASE_URL`,
+`SUPABASE_ANON_KEY`, `LOCAL_STORE_FILE`, `DATOS_GOV_DATASET_ID`, `FUENTE_URL`,
+`SCRAPE_TIMEOUT_MS` y `CACHE_TTL_HORAS`.
 
 ## Endpoints
 

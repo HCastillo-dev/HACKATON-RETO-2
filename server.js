@@ -5,15 +5,22 @@ const QRCode = require('qrcode');
 
 const { PORT, MONEDA, UNIDAD, VBA_CARTAGENA_COP_KG } = require('./src/config');
 const { iniciarCatalogo, obtenerCatalogo, metaCache } = require('./src/services/catalogo');
+const { DataStore } = require('./src/services/dataStore');
 const preciosRouter = require('./src/routes/precios');
-const marketplaceRouter = require('./src/routes/marketplace');
+const { createMarketplaceRouter } = require('./src/routes/marketplace');
+const { router: portalRouter } = require('./src/routes/portal');
 
-function createApp() {
+function createApp(options = {}) {
   const app = express();
+  const dataStore = options.dataStore || new DataStore();
 
   app.disable('x-powered-by');
   app.use(cors({ origin: '*' }));
   app.use(express.json({ limit: '256kb' }));
+  app.use('/api', (req, res, next) => {
+    req.dataStore = dataStore;
+    next();
+  });
 
   app.get('/api', (req, res) => {
     res.json({
@@ -25,9 +32,20 @@ function createApp() {
         'POST /api/precios/refrescar': 'Fuerza la actualización desde la fuente externa.',
         'POST /api/marketplace/calcular-lote':
           'Calcula subtotal, fee de impacto, puntos verdes y VBA de un lote.',
+        'GET /api/mapa-calor': 'Puntos críticos y reportes dinámicos de Cartagena.',
+        'POST /api/usuarios': 'Crea perfiles de reciclador u organización.',
+        'GET /api/marketplace/lotes': 'Lista lotes activos y vendidos.',
+        'POST /api/marketplace/lotes': 'Publica un lote de una organización.',
         'GET /api/health': 'Estado de la API y de la caché.',
       },
       documentacion: 'README.md',
+    });
+  });
+
+  app.get('/api/config', (req, res) => {
+    res.json({
+      persistencia: dataStore.mode,
+      supabase_configurado: dataStore.mode === 'supabase',
     });
   });
 
@@ -78,11 +96,13 @@ function createApp() {
         unidad: UNIDAD,
         vba_cartagena_cop_kg: VBA_CARTAGENA_COP_KG,
       },
+      persistencia: dataStore.mode,
     });
   });
 
   app.use('/api/precios', preciosRouter);
-  app.use('/api/marketplace', marketplaceRouter);
+  app.use('/api', portalRouter);
+  app.use('/api/marketplace', createMarketplaceRouter(dataStore));
   app.use('/demo-data', express.static(path.join(__dirname, 'data'), { index: false }));
   app.use(express.static(path.join(__dirname, 'public')));
 
@@ -106,11 +126,20 @@ function createApp() {
       });
     }
 
+    if (error.status && error.status < 500) {
+      return res.status(error.status).json({
+        error: {
+          codigo: error.code || error.name || 'VALIDACION',
+          mensaje: error.message,
+        },
+      });
+    }
+
     console.error('[api] Error no controlado:', error);
-    return res.status(500).json({
+    return res.status(error.status || 500).json({
       error: {
-        codigo: 'ERROR_INTERNO',
-        mensaje: 'Ocurrió un error inesperado. Intenta nuevamente.',
+        codigo: error.code || 'ERROR_INTERNO',
+        mensaje: error.status ? error.message : 'Ocurrió un error inesperado. Intenta nuevamente.',
       },
     });
   });
@@ -121,9 +150,8 @@ function createApp() {
   return app;
 }
 
-const app = createApp();
-
 if (require.main === module) {
+  const app = createApp();
   app.listen(PORT, () => {
     console.log(`API Econova Reto 2 escuchando en http://localhost:${PORT}`);
     console.log(`  GET  http://localhost:${PORT}/api/precios`);
@@ -131,4 +159,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, app };
+module.exports = { createApp };

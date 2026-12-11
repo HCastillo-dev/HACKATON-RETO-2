@@ -3,3 +3,4 @@ node_modules/
 npm-debug.log*
 data/cache/*.json
 !data/cache/.gitkeep
+data/local-store*.json

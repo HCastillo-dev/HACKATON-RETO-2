@@ -7,6 +7,7 @@
 const assert = require('assert');
 const { once } = require('events');
 const { createApp } = require('../server');
+const { DataStore } = require('../src/services/dataStore');
 
 const resultados = [];
 
@@ -33,7 +34,7 @@ async function json(ruta, opciones) {
 }
 
 (async () => {
-  const app = createApp();
+  const app = createApp({ dataStore: new DataStore({ useSupabase: false, filePath: null }) });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;

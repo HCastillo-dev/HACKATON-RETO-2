@@ -1,468 +1,643 @@
-/* Change this URL when deploying the API to production. */
 const API_URL = window.ECONOVA_API_URL || 'http://localhost:3000/api';
-const FALLBACK_URL = '/demo-data/fallback-2025-05.json';
-const REWARDS = [
-  { name: 'Bono Mercado D1 / Ara', value: 20000, points: 2000, icon: '▣' },
-  { name: 'Recarga celular · datos y minutos', value: 10000, points: 1000, icon: '▤' },
-  { name: 'Bono Olímpica', value: 30000, points: 3000, icon: '◉' },
-  { name: 'Kit mantenimiento carretilla', value: 25000, points: 2500, icon: '⚒' },
+const ROUTES = ['inicio', 'reciclador', 'organizacion', 'empresa'];
+const ROLE_LABELS = { reciclador: 'reciclador', organizacion: 'organización' };
+const ZONES = [
+  'La Boquilla / Playas',
+  'Caño Juan Angola',
+  'Ciénaga de la Virgen',
+  'Centro Histórico / Bocagrande',
+  'Zona Industrial / Mamonal',
+  'Mercado de Bazurto',
+  'Canal Ricaurte / Olaya Herrera',
 ];
-const ZONES = ['La Boquilla / Playas', 'Caño Juan Angola', 'Ciénaga de la Virgen', 'Centro Histórico / Bocagrande', 'Zona Industrial / Mamonal', 'Mercado de Bazurto'];
 const state = {
+  route: 'inicio',
   categories: [],
   materials: [],
-  apiOnline: false,
+  user: null,
+  activeRole: null,
   lots: [],
-  walletPoints: 2450,
-  deliverySequence: 842,
-  currentCalculation: null,
-  currentPurchase: null,
-  lastCalculationLocal: false,
-  activityKg: 0,
-  activityPoints: 0,
+  rewards: [],
+  maps: {},
+  selectedLot: null,
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const money = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString('es-CO')} COP`;
-const number = (value) => Math.round(Number(value) || 0).toLocaleString('es-CO');
-const escapeHTML = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-const categoryFor = (materialId) => state.categories.find((category) => category.materiales.some((material) => material.id === materialId));
-const materialById = (id) => state.materials.find((material) => material.id === id);
+const formatNumber = (value) => Math.round(Number(value) || 0).toLocaleString('es-CO');
+const formatMoney = (value) => `$ ${formatNumber(value)} COP`;
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
 
 async function request(path, options = {}) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 6500);
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+  });
+  let payload;
   try {
-    const response = await fetch(`${API_URL}${path}`, { ...options, signal: controller.signal, headers: { 'Content-Type': 'application/json', ...(options.headers || {}) } });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload?.error?.mensaje || `Error HTTP ${response.status}`);
-    return payload;
-  } finally {
-    window.clearTimeout(timeout);
+    payload = await response.json();
+  } catch {
+    throw new Error(`El servidor respondió con un formato no válido (${response.status}).`);
   }
+  if (!response.ok) {
+    const error = new Error(payload?.error?.mensaje || `Error HTTP ${response.status}`);
+    error.status = response.status;
+    error.code = payload?.error?.codigo;
+    throw error;
+  }
+  return payload;
 }
 
-function calculateLocally(materialId, quantity, customPrice = null) {
-  const material = materialById(materialId);
-  if (!material) throw new Error('No encontramos el material seleccionado en el catálogo.');
-  const kg = Number(quantity);
-  const price = customPrice == null || customPrice === '' ? Number(material.precio_kg) : Number(customPrice);
-  const subtotal = Math.round(kg * price);
-  const fee = Math.round(subtotal * 0.1);
-  const fund = Math.round(subtotal * 0.06);
-  return {
-    transaccion: { material: { id: material.id, nombre: material.nombre, categoria: categoryFor(material.id)?.categoria || '' }, cantidad_kg: kg, precio_kg: price },
-    subtotal_lote: subtotal,
-    fee_impacto_empresa: fee,
-    total_a_pagar_empresa: subtotal + fee,
-    desglose_fee: { fondo_puntos_recicladores: fund, ingreso_neto_plataforma: Math.round(subtotal * 0.04) },
-    puntos_verdes_generados: { total_puntos: Math.round(fund / 10) },
-    vba_estimado_veolia: { total_estimado_cop: Math.round(kg * 174.94), cantidad_kg: kg },
-  };
+function showToast(message, type = 'success') {
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  $('#toast-region').appendChild(toast);
+  window.setTimeout(() => toast.remove(), 4200);
 }
 
-async function calculate(materialId, quantity, customPrice = null) {
-  try {
-    const result = await request('/marketplace/calcular-lote', {
-      method: 'POST',
-      body: JSON.stringify({ material: materialId, cantidad_kg: Number(quantity), precio_personalizado_kg: customPrice == null || customPrice === '' ? null : Number(customPrice) }),
+function renderQr(container, text) {
+  if (!container) return;
+  container.textContent = 'Generando…';
+  fetch(`/demo-qr?text=${encodeURIComponent(text)}`)
+    .then((response) => {
+      if (!response.ok) throw new Error(`No fue posible generar el QR (${response.status}).`);
+      return response.text();
+    })
+    .then((svg) => {
+      container.innerHTML = svg;
+      const code = $('svg', container);
+      if (code) {
+        code.setAttribute('role', 'img');
+        code.setAttribute('aria-label', `Código QR ${text}`);
+      }
+    })
+    .catch((error) => {
+      container.textContent = 'QR no disponible';
+      console.error('[Cartagena Circular] Error generando QR:', error);
     });
-    state.lastCalculationLocal = false;
-    return result;
-  } catch (error) {
-    if (!state.materials.length) throw error;
-    state.lastCalculationLocal = true;
-    $('#api-status').textContent = 'Modo demo local';
-    return calculateLocally(materialId, quantity, customPrice);
+}
+
+function routeFromHash() {
+  const requested = window.location.hash.replace(/^#/, '') || 'inicio';
+  return ROUTES.includes(requested) ? requested : 'inicio';
+}
+
+function navigate(route) {
+  if (!ROUTES.includes(route)) return;
+  if (routeFromHash() === route) renderRoute();
+  else window.location.hash = route;
+}
+
+function renderRoute() {
+  state.route = routeFromHash();
+  $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${state.route}`));
+  $$('.main-nav [data-route]').forEach((link) => link.classList.toggle('active', link.dataset.route === state.route));
+  $('#logout-button').hidden = !(state.user && state.activeRole === state.route);
+
+  if (state.route === 'reciclador' || state.route === 'organizacion') {
+    const role = state.route;
+    const sessionCedula = sessionStorage.getItem(`cartagena-circular:${role}`);
+    if (state.activeRole === role && state.user) showRoleContent(role);
+    else if (sessionCedula) restoreSession(role, sessionCedula);
+    else showAuthGate(role);
   }
+  if (state.route === 'empresa') loadLots();
+  if (state.route === 'reciclador' && state.user?.rol === 'reciclador') {
+    window.setTimeout(() => initHeatMap('recycler-map'), 150);
+  }
+  if (state.route === 'organizacion' && state.user?.rol === 'organizacion' && $('#org-pane-mapa').classList.contains('active')) {
+    window.setTimeout(() => initHeatMap('organization-map'), 150);
+  }
+}
+
+async function restoreSession(role, cedula) {
+  try {
+    const result = await request('/usuarios/consultar', {
+      method: 'POST',
+      body: JSON.stringify({ cedula }),
+    });
+    const profile = result.usuario;
+    if (!profile) {
+      sessionStorage.removeItem(`cartagena-circular:${role}`);
+      showAuthGate(role, 'No encontramos este perfil. Ingresa tu nombre para registrarlo.');
+      return;
+    }
+    if (profile.rol !== role) {
+      sessionStorage.removeItem(`cartagena-circular:${role}`);
+      showAuthGate(role, `Esta cédula pertenece al perfil de ${ROLE_LABELS[profile.rol] || profile.rol}.`);
+      return;
+    }
+    enterRole(profile);
+  } catch (error) {
+    sessionStorage.removeItem(`cartagena-circular:${role}`);
+    showAuthGate(role, error.message);
+  }
+}
+
+function showAuthGate(role, message = '') {
+  $(`[data-auth-gate="${role}"]`).hidden = false;
+  $(`#${role === 'reciclador' ? 'recycler' : 'organization'}-content`).hidden = true;
+  const form = $(`[data-auth-form="${role}"]`);
+  $('.form-error', form).textContent = message;
+  $('#logout-button').hidden = true;
+}
+
+function showRoleContent(role) {
+  $(`[data-auth-gate="${role}"]`).hidden = true;
+  $(`#${role === 'reciclador' ? 'recycler' : 'organization'}-content`).hidden = false;
+  $('#logout-button').hidden = false;
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const role = form.dataset.authForm;
+  const cedula = new FormData(form).get('cedula').toString().trim();
+  const nameInput = $('.auth-name input', form);
+  const nameField = $('.auth-name', form);
+  const errorNode = $('.form-error', form);
+  const submit = $('button[type="submit"]', form);
+  errorNode.textContent = '';
+  submit.disabled = true;
+
+  try {
+    const result = await request('/usuarios/consultar', {
+      method: 'POST',
+      body: JSON.stringify({ cedula }),
+    });
+    let profile = result.usuario;
+    if (profile && profile.rol !== role) {
+      throw new Error(`Esta cédula ya está registrada como ${ROLE_LABELS[profile.rol] || profile.rol}.`);
+    }
+    if (!profile) {
+      if (!nameField.hidden && nameInput.value.trim().length >= 2) {
+        profile = await request('/usuarios', {
+          method: 'POST',
+          body: JSON.stringify({ cedula, nombre: nameInput.value.trim(), rol: role }),
+        });
+      } else {
+        nameField.hidden = false;
+        nameInput.required = true;
+        nameInput.focus();
+        submit.textContent = 'Crear perfil y entrar →';
+        errorNode.textContent = 'Primera visita: escribe tu nombre para crear el perfil.';
+        return;
+      }
+    }
+    enterRole(profile);
+  } catch (error) {
+    errorNode.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function enterRole(profile) {
+  state.user = profile;
+  state.activeRole = profile.rol;
+  sessionStorage.setItem(`cartagena-circular:${profile.rol}`, profile.cedula);
+  if (profile.rol === 'reciclador') {
+    $('#recycler-name').textContent = profile.nombre;
+    $('#recycler-cedula').textContent = profile.cedula;
+    updateRecyclerBalance(profile);
+    renderQr($('#recycler-qr'), profile.cedula);
+    loadRewards();
+  } else {
+    $('#organization-name').textContent = profile.nombre;
+    loadOrganizationLots();
+    loadOffers();
+  }
+  showRoleContent(profile.rol);
+  if (routeFromHash() !== profile.rol) navigate(profile.rol);
+  else renderRoute();
+}
+
+function updateRecyclerBalance(profile) {
+  $('#recycler-points').textContent = formatNumber(profile.puntos_verdes);
+  $('#recycler-cop').textContent = `${formatMoney(profile.puntos_verdes * 10)}`;
+}
+
+function logOut() {
+  if (!state.activeRole) return;
+  sessionStorage.removeItem(`cartagena-circular:${state.activeRole}`);
+  if (state.activeRole === state.route) {
+    state.user = null;
+    state.activeRole = null;
+  }
+  showAuthGate(state.route);
 }
 
 async function loadCatalog() {
   try {
     const response = await request('/precios');
     state.categories = response.categorias || [];
-    state.apiOnline = state.categories.length > 0;
+    state.materials = state.categories.flatMap((category) => category.materiales.map((material) => ({
+      ...material,
+      categoria: category.categoria,
+      categoria_id: category.id,
+    })));
+    const options = state.categories.map((category) => `<option value="${escapeHtml(category.id)}">${escapeHtml(category.categoria)}</option>`).join('');
+    $('#category-filter').insertAdjacentHTML('beforeend', options);
+    populateMaterialSelect($('#delivery-material'));
+    populateMaterialSelect($('#lot-material'));
+    updateLotReferencePrice();
+    $('#mode-badge').textContent = 'Almacén local';
+    const config = await request('/config');
+    $('#mode-badge').textContent = config.persistencia === 'supabase' ? 'Supabase' : 'Datos locales';
   } catch (error) {
-    try {
-      const response = await fetch(FALLBACK_URL);
-      if (!response.ok) throw new Error(`No fue posible leer los precios de respaldo (${response.status}).`);
-      const fallback = await response.json();
-      state.categories = (fallback.categorias || []).map((category) => ({
-        id: category.id,
-        categoria: category.nombre || category.categoria,
-        materiales: category.materiales,
-      }));
-      state.apiOnline = false;
-    } catch (fallbackError) {
-      console.error('[Cartagena Circular] No se pudo cargar el catálogo:', fallbackError);
-      $('#api-status').textContent = 'Sin catálogo';
-      showToast('No se pudo cargar el catálogo de precios. Verifica la conexión del servidor.', true);
-      return;
-    }
+    $('#mode-badge').textContent = 'API sin conexión';
+    showToast(`No se pudo cargar el catálogo: ${error.message}`, 'error');
   }
-  state.materials = state.categories.flatMap((category) => category.materiales.map((material) => ({ ...material, categoria: category.categoria, categoriaId: category.id })));
-  $('#api-status').textContent = state.apiOnline ? 'API conectada' : 'Modo demo local';
-  renderMaterialOptions();
-  seedLots();
-  renderAll();
 }
 
-function renderMaterialOptions() {
-  const select = $('#material-select');
-  select.innerHTML = state.categories.map((category) => `<optgroup label="${escapeHTML(category.categoria)}">${category.materiales.map((material) => `<option value="${escapeHTML(material.id)}">${escapeHTML(material.nombre)} · ${money(material.precio_kg)}/kg</option>`).join('')}</optgroup>`).join('');
+function populateMaterialSelect(select) {
+  if (!select) return;
+  select.innerHTML = state.categories.map((category) =>
+    `<optgroup label="${escapeHtml(category.categoria)}">${category.materiales.map((material) =>
+      `<option value="${escapeHtml(material.id)}">${escapeHtml(material.nombre)} · ${formatMoney(material.precio_kg)}/kg</option>`,
+    ).join('')}</optgroup>`,
+  ).join('');
   const preferred = state.materials.find((material) => material.id === 'pet_cristal_compactado') || state.materials[0];
   if (preferred) select.value = preferred.id;
-  $('#filter-category').innerHTML = '<option value="">Todas las categorías</option>' + state.categories.map((category) => `<option value="${escapeHTML(category.id)}">${escapeHTML(category.categoria)}</option>`).join('');
-  updatePriceHint();
 }
 
-function findMaterial(category, query) {
-  const normalized = (value) => String(value || '').toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const collection = category?.materiales || state.materials;
-  return collection.find((material) => normalized(`${material.id} ${material.nombre}`).includes(normalized(query))) || collection[0];
+function selectedMaterial(id) {
+  return state.materials.find((material) => material.id === id);
 }
 
-function seedLots() {
-  const seed = [
-    { id: 'CTG-LOT-241', material: 'pet_cristal_compactado', kg: 600, zone: ZONES[0], org: 'Asociación Recicla Cartagena · El Bosque', people: 18, trace: 'Playas / La Boquilla' },
-    { id: 'CTG-LOT-238', material: 'rigido_soplado_blanco', kg: 450, zone: ZONES[1], org: 'Centro de Acopio Bazurto', people: 12, trace: 'Caño Juan Angola' },
-    { id: 'CTG-LOT-236', material: 'flexible_retal_limpio_pe', kg: 320, zone: ZONES[2], org: 'Cooperativa Renacer del Caribe', people: 9, trace: 'Ciénaga de la Virgen' },
-    { id: 'CTG-LOT-232', material: 'papel_carton_compactado', kg: 500, zone: ZONES[5], org: 'Asociación Recicla Cartagena · El Bosque', people: 16, trace: 'Mercado de Bazurto' },
-    { id: 'CTG-LOT-229', material: 'pet_cristal_suelto', kg: 280, zone: ZONES[3], org: 'Fundación Guardianes del Manglar', people: 11, trace: 'Centro Histórico / Bocagrande' },
-    { id: 'CTG-LOT-225', material: 'otros_ps_envases', kg: 300, zone: ZONES[4], org: 'Centro de Acopio Mamonal', people: 8, trace: 'Zona Industrial / Mamonal' },
-  ];
-  state.lots = seed.map((item) => {
-    const material = materialById(item.material) || state.materials[0];
-    return { ...item, material: material?.id, name: material?.nombre || 'Material reciclable', category: material?.categoria || '', categoryId: material?.categoriaId || '', price: Number(material?.precio_kg) || 0, status: 'available', created: false, points: null };
-  });
-}
-
-function showToast(message, isError = false) {
-  const toast = document.createElement('div');
-  toast.className = `toast ${isError ? 'error' : 'success'}`;
-  toast.textContent = message;
-  $('#toast-region').appendChild(toast);
-  window.setTimeout(() => toast.remove(), 3700);
-}
-
-function setView(view) {
-  if (!$('#view-' + view)) return;
-  $$('.view').forEach((section) => section.classList.toggle('active', section.id === `view-${view}`));
-  $$('.role-tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.view === view));
-  $('.role-nav').classList.remove('mobile-open');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function renderAll() {
-  renderRewards();
-  renderWallet();
-  renderQr('member-qr', 'CTG-00842');
-  renderMetrics();
-  renderOrganizationLots();
-  renderMarket();
-  updateMarketTotals();
-}
-
-function renderMetrics() {
-  const seedKg = 18640;
-  const deliveredKg = state.lots.reduce((sum, lot) => sum + (lot.status === 'sold' ? lot.kg : 0), 0) + state.activityKg;
-  const recovered = seedKg + deliveredKg;
-  const points = 28140 + state.activityPoints + state.lots.filter((lot) => lot.status === 'sold').reduce((sum, lot) => sum + Number(lot.points || 0), 0);
-  $('#metric-kg').innerHTML = `${number(recovered)} <small>kg</small>`;
-  $('#metric-points').textContent = number(points);
-  $('#metric-vba').innerHTML = `${(recovered / 1000).toFixed(1).replace('.', ',')} <small>t</small>`;
-  $('#metric-co2').innerHTML = `${number(Math.round(recovered * 1.8))} <small>kg</small>`;
-}
-
-function renderWallet() {
-  $('#wallet-points').textContent = number(state.walletPoints);
-  $('#wallet-cop').textContent = money(state.walletPoints * 10);
-  const progress = Math.min(100, (state.walletPoints / REWARDS[0].points) * 100);
-  $('.wallet-progress span').style.width = `${progress}%`;
-  $('.wallet-next span').textContent = state.walletPoints >= REWARDS[0].points ? '¡Ya puedes canjear tu bono mercado!' : `Te faltan ${number(REWARDS[0].points - state.walletPoints)} puntos para el bono mercado`;
-  $('.wallet-next b').textContent = `${Math.round(progress)}%`;
-}
-
-function renderRewards() {
-  $('#rewards-list').innerHTML = REWARDS.map((reward, index) => `<div class="reward-row"><span class="reward-icon">${reward.icon}</span><span class="reward-name">${escapeHTML(reward.name)}<small class="reward-value">${money(reward.value)} · ${number(reward.points)} pts</small></span><button class="reward-action" data-reward="${index}">Canjear</button></div>`).join('');
-}
-
-function renderQr(elementId, seed) {
-  const target = document.getElementById(elementId);
-  if (!target) return;
-  target.textContent = 'Generando código QR…';
-  fetch(`/demo-qr?text=${encodeURIComponent(seed)}`)
-    .then((response) => {
-      if (!response.ok) throw new Error(`El servicio de códigos QR respondió ${response.status}.`);
-      return response.text();
-    })
-    .then((svg) => {
-      target.innerHTML = svg;
-      const code = target.querySelector('svg');
-      if (code) {
-        code.setAttribute('role', 'img');
-        code.setAttribute('aria-label', `Código QR de trazabilidad ${seed}`);
-      }
-    })
-    .catch((error) => {
-      target.textContent = 'QR temporalmente no disponible';
-      console.error('[Cartagena Circular] No se pudo generar el código QR:', error);
-    });
-}
-
-function updatePriceHint() {
-  const material = materialById($('#material-select').value);
+function updateLotReferencePrice() {
+  const material = selectedMaterial($('#lot-material').value);
   if (!material) return;
-  $('#price-input').value = material.precio_kg;
-  $('#material-price-hint').textContent = `Referencia Acoplásticos: ${money(material.precio_kg)} / kg`;
-  queueCalculation();
+  $('input[name="precio_kg"]', $('#lot-form')).value = material.precio_kg;
+  $('#lot-reference-price').textContent = `Referencia Acoplásticos: ${formatMoney(material.precio_kg)} / kg`;
 }
 
-let calcTimer;
-async function queueCalculation() {
-  window.clearTimeout(calcTimer);
-  calcTimer = window.setTimeout(updateCalculation, 320);
+function validateContributorIds(value) {
+  return value.split(',').map((item) => item.trim()).filter((item) => /^\d{5,12}$/.test(item));
 }
 
-async function updateCalculation() {
-  const material = $('#material-select').value;
-  const quantity = Number($('#quantity-input').value);
-  const price = Number($('#price-input').value);
-  if (!material || quantity <= 0 || price <= 0) {
-    $('#calc-state').textContent = 'Completa cantidad y material';
-    $('#calc-subtotal').textContent = '$ 0';
-    $('#calc-points').innerHTML = '0 <i>pts</i>';
-    $('#calc-vba').textContent = '$ 0';
-    state.currentCalculation = null;
-    return;
-  }
-  $('#calc-state').textContent = 'Actualizando…';
+function setFormFeedback(form, message, isError = false) {
+  const node = $('.form-feedback', form);
+  if (!node) return;
+  node.textContent = message;
+  node.style.color = isError ? '#aa4639' : '';
+}
+
+async function submitDelivery(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  setFormFeedback(form, 'Validando entrega…');
   try {
-    const result = await calculate(material, quantity, price);
-    state.currentCalculation = result;
-    $('#calc-state').textContent = state.lastCalculationLocal ? 'Cálculo local de respaldo' : 'Calculado con API';
-    $('#calc-subtotal').textContent = money(result.subtotal_lote);
-    $('#calc-points').innerHTML = `${number(result.puntos_verdes_generados.total_puntos)} <i>pts</i>`;
-    $('#calc-vba').textContent = money(result.vba_estimado_veolia.total_estimado_cop);
+    const result = await request('/entregas', { method: 'POST', body: JSON.stringify(data) });
+    updateRecyclerBalance(result.usuario);
+    setFormFeedback(form, `Entrega validada: +${formatNumber(result.calculo.puntos_verdes_generados.total_puntos)} puntos para ${result.usuario.nombre}.`);
+    form.reset();
+    populateMaterialSelect($('#delivery-material'));
+    await refreshHeatMaps();
+    showToast('Entrega validada y registrada en el mapa operativo.');
   } catch (error) {
-    $('#calc-state').textContent = 'No fue posible calcular';
-    showToast(error.message, true);
+    setFormFeedback(form, error.message, true);
   }
 }
 
-function renderOrganizationLots() {
-  const ownLots = state.lots.filter((lot) => lot.created);
-  const tableLots = [...ownLots, ...state.lots.filter((lot) => !lot.created)].slice(0, 6);
-  $('#organization-lots').innerHTML = tableLots.map((lot) => `<tr><td>${escapeHTML(lot.id)}<small>${escapeHTML(lot.name)}</small></td><td>${escapeHTML(lot.zone)}</td><td>${number(lot.kg)} kg</td><td>${money(lot.price)}</td><td><span class="status-tag ${lot.status === 'sold' ? 'status-sold' : ''}">${lot.status === 'sold' ? 'Vendido / Reservado' : 'Disponible'}</span></td></tr>`).join('');
-  $('#org-lot-count').textContent = String(state.lots.filter((lot) => lot.status === 'available').length).padStart(2, '0');
-  $('#org-kg-total').innerHTML = `${number(state.lots.filter((lot) => lot.status === 'available').reduce((sum, lot) => sum + lot.kg, 0))} <i>kg</i>`;
-  $('#active-lot-total').textContent = String(state.lots.filter((lot) => lot.status === 'available').length);
+async function submitLot(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  const lot = {
+    material_id: data.material_id,
+    cantidad_kg: Number(data.cantidad_kg),
+    precio_kg: Number(data.precio_kg),
+    zona: data.zona,
+    organizacion_cedula: state.user.cedula,
+    contribuyentes_cedulas: validateContributorIds(data.contribuyentes || ''),
+  };
+  setFormFeedback(form, 'Calculando y publicando…');
+  try {
+    const result = await request('/marketplace/lotes', { method: 'POST', body: JSON.stringify(lot) });
+    setFormFeedback(form, `Lote ${result.id} publicado con referencia ${formatMoney(result.precio_kg)}/kg.`);
+    form.reset();
+    populateMaterialSelect($('#lot-material'));
+    updateLotReferencePrice();
+    await Promise.all([loadOrganizationLots(), loadLots()]);
+    showToast('Lote publicado en el marketplace.');
+  } catch (error) {
+    setFormFeedback(form, error.message, true);
+  }
 }
 
-function updateMarketTotals() {
-  const available = state.lots.filter((lot) => lot.status === 'available');
-  const kg = available.reduce((sum, lot) => sum + lot.kg, 0);
-  $('#market-kg-total').innerHTML = `${number(kg)} <small>kg</small>`;
-  $('#market-lot-total').textContent = String(available.length).padStart(2, '0');
+async function loadOrganizationLots() {
+  if (!state.user || state.user.rol !== 'organizacion') return;
+  try {
+    const response = await request(`/marketplace/lotes?organizacion_cedula=${encodeURIComponent(state.user.cedula)}`);
+    renderOrganizationLots(response.lotes || []);
+  } catch (error) {
+    showToast(`No se pudieron cargar tus lotes: ${error.message}`, 'error');
+  }
 }
 
-function renderMarket() {
-  const category = $('#filter-category').value;
-  const zone = $('#filter-origin').value;
-  const status = $('#filter-status').value;
-  const lots = state.lots.filter((lot) => (!category || lot.categoryId === category) && (!zone || lot.zone === zone) && (status === 'all' || (status === 'sold' ? lot.status === 'sold' : lot.status === 'available')));
-  $('#result-count').textContent = `${lots.length} ${lots.length === 1 ? 'lote disponible' : 'lotes disponibles'}`;
+function renderOrganizationLots(lots) {
+  const tbody = $('#organization-lots');
   if (!lots.length) {
-    $('#market-lots').innerHTML = '<div class="market-empty">No encontramos lotes con estos filtros. Prueba otra categoría o zona.</div>';
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-row">Aún no tienes lotes publicados.</td></tr>';
     return;
   }
-  $('#market-lots').innerHTML = lots.map((lot) => {
-    const subtotal = Math.round(lot.kg * lot.price);
-    const statusText = lot.status === 'available' ? 'Disponible' : 'Vendido / Reservado';
-    return `<article class="lot-card"><div class="lot-card-top"><div><span class="material-mark">♻</span><div class="lot-category">${escapeHTML(lot.category)}</div></div><span class="lot-state ${lot.status === 'sold' ? 'sold' : ''}">${statusText}</span></div><h3>${escapeHTML(lot.name)}</h3><div class="lot-org">${escapeHTML(lot.org)} · Decreto 1381/2024</div><div class="lot-quantity"><div><small>CANTIDAD DISPONIBLE</small><strong>${number(lot.kg)} <small>kg</small></strong></div><div class="lot-price"><small>PRECIO POR KG</small><strong>${money(lot.price)}</strong></div></div><div class="lot-subtotal"><span>Valor del material</span><b>${money(subtotal)}</b></div><div class="lot-trace"><span>◈</span> Origen auditado: ${escapeHTML(lot.trace)}</div><div class="lot-beneficiaries">♧ <b>${number(lot.people)} recicladores beneficiados</b> · Cartagena</div><div class="lot-passport"><span>▦</span> Pasaporte digital · ${escapeHTML(lot.id)}</div><button class="button button-dark lot-buy" data-buy="${escapeHTML(lot.id)}" ${lot.status === 'sold' ? 'disabled' : ''}><span>${lot.status === 'sold' ? 'Lote reservado' : 'Comprar lote'}</span><b>↗</b></button></article>`;
-  }).join('');
+  tbody.innerHTML = lots.map((lot) => `<tr><td>${escapeHtml(lot.material_nombre)}<small>${escapeHtml(lot.id)}</small></td><td>${escapeHtml(lot.zona)}</td><td>${formatNumber(lot.cantidad_kg)} kg</td><td>${formatMoney(lot.precio_kg)}</td><td><span class="status-pill ${lot.estado === 'vendido' ? 'sold' : ''}">${lot.estado === 'vendido' ? 'Vendido' : 'Disponible'}</span></td></tr>`).join('');
 }
 
-function addChatMessage(text, kind) {
-  const message = document.createElement('div');
-  message.className = kind === 'user' ? 'user-message' : 'bot-message';
-  message.textContent = text;
-  const time = document.createElement('span');
-  time.className = 'chat-time';
-  time.textContent = 'Ahora';
-  message.appendChild(time);
-  $('#chat-area').appendChild(message);
-  $('#chat-area').scrollTop = $('#chat-area').scrollHeight;
-}
-
-async function answerRecycler(text) {
-  const cleanText = text.trim();
-  if (!cleanText) return;
-  addChatMessage(cleanText, 'user');
-  const normalized = cleanText.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const kgMatch = cleanText.match(/(\d+(?:[.,]\d+)?)/);
-  const kg = kgMatch ? Number(kgMatch[1].replace(',', '.')) : 25;
-  let material = findMaterial(null, normalized.includes('rigid') ? 'rigido_soplado_blanco' : normalized.includes('carton') ? 'carton compactado' : normalized.includes('vidrio') ? 'vidrio entero' : 'pet_cristal_compactado');
-  const possible = state.materials.find((item) => normalized.includes(item.id.replace(/_/g, ' ')) || normalized.includes(item.nombre.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
-  if (possible) material = possible;
-  if (normalized.includes('pet') && !possible) material = materialById('pet_cristal_compactado') || material;
-  let result;
+async function loadOffers() {
+  if (!state.user || state.user.rol !== 'organizacion') return;
   try {
-    result = await calculate(material.id, kg, null);
+    const response = await request(`/marketplace/ofertas?organizacion_cedula=${encodeURIComponent(state.user.cedula)}`);
+    renderOffers(response.ofertas || []);
   } catch (error) {
-    showToast(error.message, true);
-    return;
+    showToast(`No se pudieron cargar las ofertas: ${error.message}`, 'error');
   }
-  const response = document.createElement('div');
-  response.className = 'bot-message bot-result';
-  const closest = normalized.includes('boquilla') ? [
-    ['Asociación Recicla Cartagena · El Bosque', '3,2 km', result.transaccion.precio_kg],
-    ['Centro de Acopio Bazurto', '8,6 km', Math.round(result.transaccion.precio_kg * .96)],
-    ['Punto Verde La Boquilla', '1,4 km', Math.round(result.transaccion.precio_kg * .92)],
-  ] : [
-    ['Centro de Acopio Bazurto', '2,1 km', result.transaccion.precio_kg],
-    ['Asociación Recicla Cartagena · El Bosque', '4,8 km', Math.round(result.transaccion.precio_kg * .98)],
-    ['Cooperativa Renacer del Caribe', '6,3 km', Math.round(result.transaccion.precio_kg * .94)],
-  ];
-  state.deliverySequence += 1;
-  const code = `CTG-${state.deliverySequence}`;
-  response.innerHTML = `<b>¡Buen material! ${escapeHTML(number(kg))} kg de ${escapeHTML(material.nombre)}.</b><br>Estos puntos aliados están cerca de ti:<div>${closest.map((location) => `<div class="location-row"><span class="location-pin">⌖</span><span><b>${escapeHTML(location[0])}</b><small>${escapeHTML(location[1])} · ${money(location[2])}/kg</small></span></div>`).join('')}</div><br>Ganarías <b>${number(result.puntos_verdes_generados.total_puntos)} Puntos Verdes</b> por esta entrega.<br>Presenta este código o tu carné en el centro:<br><span class="delivery-code">#${code}</span><span class="chat-time">Ahora</span>`;
-  $('#chat-area').appendChild(response);
-  $('#chat-area').scrollTop = $('#chat-area').scrollHeight;
-  $('#member-code').textContent = String(state.deliverySequence).padStart(5, '0');
-  renderQr('member-qr', code);
-  state.lastDelivery = { material, kg, result, code };
-  showToast(`Código de entrega ${code} listo para presentar.`);
 }
 
-function redeemReward(index) {
-  const reward = REWARDS[index];
-  if (!reward) return;
-  if (state.walletPoints < reward.points) {
-    showToast(`Te faltan ${number(reward.points - state.walletPoints)} Puntos Verdes para este canje.`, true);
+function renderOffers(offers) {
+  const pending = offers.filter((offer) => offer.estado === 'pendiente');
+  $('#offer-count').textContent = String(pending.length);
+  if (!offers.length) {
+    $('#organization-offers').innerHTML = '<p class="empty-state">Todavía no tienes ofertas recibidas.</p>';
     return;
   }
-  state.walletPoints -= reward.points;
-  renderWallet();
-  showToast(`¡Canje exitoso! ${reward.name} está listo.`);
+  $('#organization-offers').innerHTML = offers.map((offer) => `<article class="offer-card"><div><h3>${escapeHtml(offer.empresa_nombre)} · Lote ${escapeHtml(offer.lote_id)}</h3><span class="offer-price">${formatMoney(offer.precio_ofertado_kg)} / kg</span><p>${escapeHtml(offer.comentario || 'Sin comentario')}</p></div><div class="offer-actions">${offer.estado === 'pendiente' ? `<button data-offer-action="aceptar" data-offer-id="${escapeHtml(offer.id)}">Aceptar</button><button data-offer-action="rechazar" data-offer-id="${escapeHtml(offer.id)}">Rechazar</button>` : `<span class="status-pill ${offer.estado === 'aceptada' ? 'sold' : ''}">${offer.estado}</span>`}</div></article>`).join('');
 }
 
-function openPurchase(lotId) {
+async function respondToOffer(offerId, action) {
+  try {
+    const result = await request(`/marketplace/ofertas/${encodeURIComponent(offerId)}/responder`, {
+      method: 'PATCH',
+      body: JSON.stringify({ organizacion_cedula: state.user.cedula, accion: action }),
+    });
+    showToast(action === 'aceptar' ? `Oferta aceptada. Venta cerrada a ${formatMoney(result.lote.precio_kg)}/kg.` : 'Oferta rechazada.');
+    await Promise.all([loadOffers(), loadOrganizationLots(), loadLots()]);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+async function loadLots() {
+  const category = $('#category-filter').value;
+  const params = new URLSearchParams({ estado: 'disponible' });
+  if (category) params.set('categoria', category);
+  try {
+    const response = await request(`/marketplace/lotes?${params}`);
+    state.lots = response.lotes || [];
+    renderMarketLots(state.lots);
+  } catch (error) {
+    $('#market-lots').innerHTML = `<p class="empty-state">No se pudieron cargar los lotes: ${escapeHtml(error.message)}</p>`;
+  }
+}
+
+function renderMarketLots(lots) {
+  if (!lots.length) {
+    $('#market-lots').innerHTML = '<p class="empty-state">No hay lotes publicados en esta categoría todavía.</p>';
+    return;
+  }
+  $('#market-lots').innerHTML = lots.map((lot) => `<article class="lot-card"><div class="lot-card-top"><span class="lot-category">${escapeHtml(lot.categoria)}</span><span class="lot-state">Trazable</span></div><h3>${escapeHtml(lot.material_nombre)}</h3><span class="lot-org">${escapeHtml(lot.organizacion_nombre)} · Decreto 1381/2024</span><div class="lot-metrics"><span>CANTIDAD<b>${formatNumber(lot.cantidad_kg)} kg</b></span><span>PRECIO / KG<b>${formatMoney(lot.precio_kg)}</b></span></div><p class="lot-trace"><b>♻ Origen auditado</b> · ${escapeHtml(lot.zona)}<br>${(lot.contribuyentes_cedulas || []).length} recicladores vinculados</p><button class="button button-primary" data-open-lot="${escapeHtml(lot.id)}"><span>Ver lote y opciones</span><b>→</b></button></article>`).join('');
+}
+
+async function openLot(lotId) {
   const lot = state.lots.find((item) => item.id === lotId);
-  if (!lot || lot.status !== 'available') return;
-  state.currentPurchase = { lot, calculation: null };
-  const backdrop = $('#modal-backdrop');
-  backdrop.classList.add('open');
-  backdrop.setAttribute('aria-hidden', 'false');
-  $('#purchase-content').innerHTML = '<div class="modal-kicker">CÁLCULO TRANSPARENTE · LEY REP</div><h2 id="modal-title">Preparando tu compra…</h2><p class="modal-subtitle">Consultando precio, aporte de impacto y trazabilidad.</p><div class="modal-loading">Un momento…</div>';
-  calculate(lot.material, lot.kg, lot.price).then((result) => {
-    if (state.currentPurchase?.lot.id !== lot.id) return;
-    state.currentPurchase.calculation = result;
-    $('#purchase-content').innerHTML = `<div class="modal-kicker">CÁLCULO TRANSPARENTE · LEY REP</div><h2 id="modal-title">Confirma tu lote circular</h2><p class="modal-subtitle">${escapeHTML(lot.name)} · ${escapeHTML(lot.org)}</p><div class="purchase-summary"><div><small>MATERIAL</small><b>${escapeHTML(lot.category)}</b></div><div><small>CANTIDAD</small><b>${number(lot.kg)} kg</b></div><div><small>ORIGEN</small><b>${escapeHTML(lot.zone)}</b></div></div><div class="fee-breakdown"><div class="fee-row"><span>Valor del material · 100% para el centro de acopio</span><strong>${money(result.subtotal_lote)}</strong></div><div class="fee-row emphasis"><span>Tasa de impacto y trazabilidad · 10%</span><strong>+ ${money(result.fee_impacto_empresa)}</strong></div><div class="fee-row"><span>↳ Fondo Puntos Verdes para recicladores · 6%</span><strong>${money(result.desglose_fee.fondo_puntos_recicladores)}</strong></div><div class="fee-row"><span>↳ Sostenibilidad de la plataforma · 4%</span><strong>${money(result.desglose_fee.ingreso_neto_plataforma)}</strong></div></div><div class="fee-total"><span>Total a pagar por la empresa</span><strong>${money(result.total_a_pagar_empresa)}</strong></div><p class="impact-explain">Esta compra genera <b>${number(result.puntos_verdes_generados.total_puntos)} Puntos Verdes</b>, estima <b>${money(result.vba_estimado_veolia.total_estimado_cop)}</b> en VBA para el reporte normativo y beneficia a ${lot.people} recicladores de oficio.</p><button class="button button-dark modal-action" id="confirm-purchase">Confirmar compra y generar certificado <span>↗</span></button><button class="modal-cancel" id="cancel-purchase">Volver al catálogo</button>`;
-    $('#confirm-purchase').addEventListener('click', () => confirmPurchase(lot.id));
-    $('#cancel-purchase').addEventListener('click', closeModal);
-  }).catch((error) => {
-    $('#purchase-content').innerHTML = `<div class="modal-kicker">NO SE PUDO CALCULAR</div><h2 id="modal-title">Revisa la conexión</h2><p class="modal-subtitle">${escapeHTML(error.message)}</p><button class="button button-outline" id="cancel-purchase">Cerrar</button>`;
-    $('#cancel-purchase').addEventListener('click', closeModal);
-  });
+  if (!lot) return;
+  state.selectedLot = lot;
+  $('#modal-backdrop').hidden = false;
+  $('#modal-content').innerHTML = '<span class="eyebrow">MARKETPLACE B2B</span><h2 id="modal-title">Calculando compra…</h2><p class="modal-subtitle">Consultando precio publicado y desglose de impacto.</p>';
+  try {
+    const result = await request('/marketplace/calcular-lote', {
+      method: 'POST',
+      body: JSON.stringify({ material: lot.material_id, cantidad_kg: lot.cantidad_kg, precio_personalizado_kg: null }),
+    });
+    if (state.selectedLot?.id !== lotId) return;
+    renderPurchaseOptions(lot, result);
+  } catch (error) {
+    showToast(error.message, 'error');
+    closeModal();
+  }
 }
 
-function confirmPurchase(lotId) {
-  const purchase = state.currentPurchase;
-  if (!purchase || purchase.lot.id !== lotId || !purchase.calculation) return;
-  const { lot, calculation } = purchase;
-  lot.status = 'sold';
-  lot.points = calculation.puntos_verdes_generados.total_puntos;
-  state.walletPoints += lot.points;
-  renderWallet();
-  renderOrganizationLots();
-  renderMarket();
-  updateMarketTotals();
-  renderMetrics();
-  const certificateId = `REP-CTG-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`;
-  $('#purchase-content').innerHTML = `<div class="certificate"><span class="certificate-seal">✓</span><div class="modal-kicker">CERTIFICADO DIGITAL · ECONOMÍA CIRCULAR</div><h2 id="modal-title">¡Compra con impacto!</h2><p class="certificate-lead">Esta operación contribuye a la gestión responsable de materiales y a la economía circular en Cartagena, Colombia.</p><span class="certificate-id">${certificateId}</span><div class="certificate-details"><div><small>MATERIAL APROVECHADO</small><b>${escapeHTML(lot.name)}</b></div><div><small>CANTIDAD CERTIFICADA</small><b>${number(lot.kg)} kg · ${(lot.kg / 1000).toFixed(3).replace('.', ',')} t</b></div><div><small>ORGANIZACIÓN ALIADA</small><b>${escapeHTML(lot.org)}</b></div><div><small>ORIGEN AUDITADO</small><b>${escapeHTML(lot.trace)}</b></div><div><small>IMPACTO SOCIAL</small><b>${lot.people} recicladores beneficiados</b></div><div><small>APORTE A PUNTOS VERDES</small><b>${number(lot.points)} puntos</b></div></div><div class="qr-card" style="width:max-content;margin:0 auto 13px"><div class="qr-pattern" id="certificate-qr"></div><span>CONSULTA DE TRAZABILIDAD · ${certificateId}</span></div><p class="certificate-note">Registro demostrativo para la gestión de economía circular y reportes de responsabilidad extendida del productor (Ley REP). El VBA se presenta como estimación informativa.</p><div class="certificate-actions"><button class="button button-dark" id="print-certificate">Imprimir / guardar PDF <span>↗</span></button><button class="button button-outline" id="done-certificate">Finalizar</button></div></div>`;
-  renderQr('certificate-qr', certificateId);
+function renderPurchaseOptions(lot, calc) {
+  $('#modal-content').innerHTML = `<span class="eyebrow">COMPRA CON TRAZABILIDAD</span><h2 id="modal-title">${escapeHtml(lot.material_nombre)}</h2><p class="modal-subtitle">${formatNumber(lot.cantidad_kg)} kg · ${escapeHtml(lot.organizacion_nombre)} · ${escapeHtml(lot.zona)}</p><div class="money-breakdown"><div class="money-row"><span>Valor del lote · 100% para la organización</span><strong>${formatMoney(calc.subtotal_lote)}</strong></div><div class="money-row"><span>Fee de impacto y trazabilidad · 10%</span><strong>+ ${formatMoney(calc.fee_impacto_empresa)}</strong></div><div class="money-row sub"><span>6% fondo Puntos Verdes</span><strong>${formatMoney(calc.desglose_fee.fondo_puntos_recicladores)}</strong></div><div class="money-row sub"><span>4% plataforma</span><strong>${formatMoney(calc.desglose_fee.ingreso_neto_plataforma)}</strong></div></div><div class="money-total"><span>Total a pagar</span><strong>${formatMoney(calc.total_a_pagar_empresa)}</strong></div><p class="modal-subtitle">Impacto: ${formatNumber(calc.puntos_verdes_generados.total_puntos)} puntos · VBA estimado ${formatMoney(calc.vba_estimado_veolia.total_estimado_cop)}.</p><div class="modal-actions"><button class="button button-primary" id="buy-direct">Comprar al precio publicado <span>→</span></button><button class="button button-outline" id="show-offer-form">Hacer una oferta</button></div>`;
+  $('#buy-direct').addEventListener('click', () => buyLot(lot));
+  $('#show-offer-form').addEventListener('click', () => renderOfferForm(lot));
+}
+
+async function buyLot(lot) {
+  const button = $('#buy-direct');
+  button.disabled = true;
+  button.textContent = 'Confirmando compra…';
+  try {
+    const response = await request(`/marketplace/lotes/${encodeURIComponent(lot.id)}/comprar`, { method: 'POST', body: JSON.stringify({}) });
+    showCertificate(response.lote, response.calculo);
+    await loadLots();
+    showToast('Compra confirmada; puntos acreditados a los recicladores vinculados.');
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = 'Comprar al precio publicado →';
+    showToast(error.message, 'error');
+  }
+}
+
+function renderOfferForm(lot) {
+  const suggested = Math.max(1, Math.floor(lot.precio_kg * 0.94));
+  $('#modal-content').innerHTML = `<span class="eyebrow">NEGOCIACIÓN DIRECTA</span><h2 id="modal-title">Proponer otro precio</h2><p class="modal-subtitle">${escapeHtml(lot.material_nombre)} · ${formatNumber(lot.cantidad_kg)} kg · Publicado a ${formatMoney(lot.precio_kg)}/kg</p><form id="offer-form" class="offer-form"><label class="field"><span>Tu precio propuesto por kg</span><div class="input-suffix"><span>$</span><input name="precio_ofertado_kg" type="number" min="1" required value="${suggested}"><span>COP</span></div></label><label class="field"><span>Comentario (opcional)</span><input name="comentario" maxlength="500" placeholder="Condiciones o vigencia de la oferta"></label><p class="form-feedback" aria-live="polite"></p><button class="button button-primary" type="submit">Enviar oferta a la organización <span>→</span></button><button class="button button-outline" type="button" id="back-to-purchase">Volver a compra directa</button></form>`;
+  $('#offer-form').addEventListener('submit', (event) => submitOffer(event, lot));
+  $('#back-to-purchase').addEventListener('click', () => openLot(lot.id));
+}
+
+async function submitOffer(event, lot) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const body = Object.fromEntries(new FormData(form));
+  body.empresa_nombre = 'Empresa compradora';
+  body.precio_ofertado_kg = Number(body.precio_ofertado_kg);
+  setFormFeedback(form, 'Enviando propuesta…');
+  try {
+    await request(`/marketplace/lotes/${encodeURIComponent(lot.id)}/ofertas`, { method: 'POST', body: JSON.stringify(body) });
+    closeModal();
+    showToast('Oferta enviada. La organización podrá aceptarla o rechazarla.');
+  } catch (error) {
+    setFormFeedback(form, error.message, true);
+  }
+}
+
+function showCertificate(lot, calc) {
+  const certificateId = `REP-CTG-${new Date().getFullYear()}-${cryptoId()}`;
+  $('#modal-content').innerHTML = `<div class="certificate"><span class="certificate-seal">✓</span><span class="eyebrow">CERTIFICADO DIGITAL · ECONOMÍA CIRCULAR</span><h2 id="modal-title">Compra confirmada</h2><p class="modal-subtitle">Registro demostrativo de trazabilidad y aprovechamiento para Cartagena.</p><span class="status-pill">${certificateId}</span><div class="certificate-grid"><div><small>MATERIAL</small><b>${escapeHtml(lot.material_nombre)}</b></div><div><small>CANTIDAD</small><b>${formatNumber(lot.cantidad_kg)} kg · ${(lot.cantidad_kg / 1000).toFixed(3)} t</b></div><div><small>ORGANIZACIÓN</small><b>${escapeHtml(lot.organizacion_nombre)}</b></div><div><small>ORIGEN</small><b>${escapeHtml(lot.zona)}</b></div><div><small>RECICLADORES VINCULADOS</small><b>${(lot.contribuyentes_cedulas || []).length}</b></div><div><small>PUNTOS GENERADOS</small><b>${formatNumber(calc.puntos_verdes_generados.total_puntos)}</b></div></div><div class="qr-code" id="certificate-qr"></div><p class="modal-subtitle">QR de auditoría · ${certificateId} · Soporte Ley REP</p><div class="certificate-actions"><button class="button button-primary" id="print-certificate">Imprimir / guardar PDF</button><button class="button button-outline" id="finish-certificate">Cerrar</button></div></div>`;
+  renderQr($('#certificate-qr'), certificateId);
   $('#print-certificate').addEventListener('click', () => window.print());
-  $('#done-certificate').addEventListener('click', closeModal);
-  showToast(`Compra confirmada. ${number(lot.points)} Puntos Verdes acreditados.`);
+  $('#finish-certificate').addEventListener('click', closeModal);
+}
+
+function cryptoId() {
+  return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
 function closeModal() {
-  $('#modal-backdrop').classList.remove('open');
-  $('#modal-backdrop').setAttribute('aria-hidden', 'true');
-  state.currentPurchase = null;
+  $('#modal-backdrop').hidden = true;
+  state.selectedLot = null;
 }
 
-function publishLot(event) {
-  event.preventDefault();
-  const material = materialById($('#material-select').value);
-  const kg = Number($('#quantity-input').value);
-  const price = Number($('#price-input').value);
-  const zone = $('#origin-select').value;
-  if (!material || kg <= 0 || price <= 0 || !zone) {
-    showToast('Completa material, cantidad, precio y zona para publicar.', true);
+function initHeatMap(mapId) {
+  const container = document.getElementById(mapId);
+  if (!container || !container.offsetParent) return;
+  if (!window.L || !window.L.heatLayer) {
+    container.innerHTML = '<p class="map-fallback">No se pudo cargar Leaflet. Revisa la conexión y vuelve a actualizar.</p>';
     return;
   }
-  const result = state.currentCalculation || calculateLocally(material.id, kg, price);
-  const id = `CTG-LOT-${String(Math.floor(240 + Math.random() * 700)).padStart(3, '0')}`;
-  const codes = $('#contributors-input').value.split(',').map((code) => code.trim()).filter(Boolean);
-  const lot = {
-    id, material: material.id, name: material.nombre, category: material.categoria, categoryId: material.categoriaId,
-    kg, zone, org: 'Asociación Recicla Cartagena · El Bosque', people: Math.max(codes.length, 1) + ($('#independent-check').checked ? 1 : 0),
-    trace: zone.split(' / ')[0], price, status: 'available', created: true, points: result.puntos_verdes_generados.total_puntos,
-  };
-  state.lots.unshift(lot);
-  renderOrganizationLots();
-  renderMarket();
-  updateMarketTotals();
-  renderMetrics();
-  $('#lot-form').reset();
-  updatePriceHint();
-  queueCalculation();
-  showToast(`Lote ${id} publicado con pasaporte de trazabilidad.`);
+  if (!state.maps[mapId]) {
+    const map = window.L.map(container, { scrollWheelZoom: false }).setView([10.3910, -75.4794], 12);
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap',
+    }).addTo(map);
+    const heat = window.L.heatLayer([], {
+      radius: 34,
+      blur: 24,
+      maxZoom: 16,
+      gradient: { 0.2: '#ffe17c', 0.45: '#f39b45', 0.7: '#dc583d', 1: '#9a2340' },
+    }).addTo(map);
+    const markers = window.L.layerGroup().addTo(map);
+    state.maps[mapId] = { map, heat, markers };
+  }
+  window.setTimeout(() => state.maps[mapId].map.invalidateSize(), 100);
+  refreshHeatMap(mapId);
+}
+
+async function refreshHeatMap(mapId) {
+  const mapState = state.maps[mapId];
+  if (!mapState) return;
+  try {
+    const response = await request('/mapa-calor');
+    const points = response.puntos || [];
+    mapState.heat.setLatLngs(points.map((point) => [point.latitud, point.longitud, point.intensidad]));
+    mapState.markers.clearLayers();
+    points.forEach((point) => {
+      if (point.fuente === 'punto_critico_documentado') {
+        window.L.circleMarker([point.latitud, point.longitud], {
+          radius: 4, color: '#b65336', weight: 1, fillColor: '#f0a16b', fillOpacity: .8,
+        }).bindPopup(`<strong>${escapeHtml(point.nombre)}</strong><br>${escapeHtml(point.zona)}`).addTo(mapState.markers);
+      }
+    });
+    const date = new Date(response.actualizado_en);
+    const text = `Actualizado ${date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })} · ${points.length} puntos`;
+    const status = $(`#${mapId}-updated`);
+    if (status) status.textContent = text;
+  } catch (error) {
+    showToast(`No se pudo actualizar el mapa: ${error.message}`, 'error');
+  }
+}
+
+async function refreshHeatMaps() {
+  await Promise.all(Object.keys(state.maps).map((mapId) => refreshHeatMap(mapId)));
+}
+
+async function reportHotspot(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const body = Object.fromEntries(new FormData(form));
+  body.latitud = Number(body.latitud);
+  body.longitud = Number(body.longitud);
+  body.intensidad = .7;
+  setFormFeedback(form, 'Publicando reporte…');
+  try {
+    await request('/mapa-calor/reportes', { method: 'POST', body: JSON.stringify(body) });
+    setFormFeedback(form, 'Reporte agregado al mapa de calor.');
+    await refreshHeatMaps();
+    showToast('Foco ambiental reportado y agregado al mapa.');
+  } catch (error) {
+    setFormFeedback(form, error.message, true);
+  }
+}
+
+function renderMapTabs(mapId) {
+  if (mapId === 'organization-map') {
+    window.setTimeout(() => initHeatMap(mapId), 100);
+  }
+}
+
+function updateRoleTabs() {
+  $$('.section-tabs [data-org-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const tab = button.dataset.orgTab;
+      $$('.section-tabs [data-org-tab]').forEach((item) => item.classList.toggle('selected', item === button));
+      $$('.org-pane').forEach((pane) => pane.classList.toggle('active', pane.id === `org-pane-${tab}`));
+      if (tab === 'ofertas') loadOffers();
+      if (tab === 'operacion') loadOrganizationLots();
+      if (tab === 'mapa') renderMapTabs('organization-map');
+    });
+  });
 }
 
 document.addEventListener('click', (event) => {
-  const target = event.target.closest('[data-view], [data-go], [data-view-link]');
-  if (target) {
+  const routeLink = event.target.closest('[data-route]');
+  if (routeLink) {
     event.preventDefault();
-    setView(target.dataset.view || target.dataset.go || target.dataset.viewLink);
+    navigate(routeLink.dataset.route);
   }
-  const buyButton = event.target.closest('[data-buy]');
-  if (buyButton) openPurchase(buyButton.dataset.buy);
-  const rewardButton = event.target.closest('[data-reward]');
-  if (rewardButton) redeemReward(Number(rewardButton.dataset.reward));
-  const quickReply = event.target.closest('[data-chat]');
-  if (quickReply) answerRecycler(quickReply.dataset.chat);
+  const lotButton = event.target.closest('[data-open-lot]');
+  if (lotButton) openLot(lotButton.dataset.openLot);
+  const offerButton = event.target.closest('[data-offer-action]');
+  if (offerButton) respondToOffer(offerButton.dataset.offerId, offerButton.dataset.offerAction);
+  const refreshButton = event.target.closest('[data-refresh-map]');
+  if (refreshButton) {
+    initHeatMap(refreshButton.dataset.refreshMap);
+    showToast('Datos del mapa actualizados.');
+  }
 });
 
-$('#mobile-menu').addEventListener('click', () => $('.role-nav').classList.toggle('mobile-open'));
-$('#chat-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const input = $('#chat-input');
-  answerRecycler(input.value);
-  input.value = '';
-});
-$('#scan-qr').addEventListener('click', () => {
-  const newDelivery = state.lastDelivery && !state.lastDelivery.scanned;
-  const bonus = newDelivery ? state.lastDelivery.result.puntos_verdes_generados.total_puntos : 250;
-  state.walletPoints += bonus;
-  state.activityPoints += bonus;
-  if (newDelivery) {
-    state.activityKg += state.lastDelivery.kg;
-    state.lastDelivery.scanned = true;
-  }
-  renderWallet();
-  renderMetrics();
-  showToast(`Escaneo validado. +${number(bonus)} Puntos Verdes en tu billetera.`);
-});
-$('#material-select').addEventListener('change', updatePriceHint);
-$('#quantity-input').addEventListener('input', queueCalculation);
-$('#price-input').addEventListener('input', queueCalculation);
-$('#lot-form').addEventListener('submit', publishLot);
-['filter-category', 'filter-origin', 'filter-status'].forEach((id) => $(`#${id}`).addEventListener('change', renderMarket));
+$$('[data-auth-form]').forEach((form) => form.addEventListener('submit', handleLogin));
+$('#logout-button').addEventListener('click', logOut);
+$('#delivery-form').addEventListener('submit', submitDelivery);
+$('#lot-form').addEventListener('submit', submitLot);
+$('#report-form').addEventListener('submit', reportHotspot);
+$('#lot-material').addEventListener('change', updateLotReferencePrice);
+$('#category-filter').addEventListener('change', loadLots);
+$('#refresh-lots').addEventListener('click', loadOrganizationLots);
+$('#refresh-offers').addEventListener('click', loadOffers);
 $('#modal-close').addEventListener('click', closeModal);
 $('#modal-backdrop').addEventListener('click', (event) => { if (event.target.id === 'modal-backdrop') closeModal(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
+window.addEventListener('hashchange', renderRoute);
+updateRoleTabs();
+
+$$('.zone-select').forEach((select) => {
+  select.innerHTML = ZONES.map((zone) => `<option value="${escapeHtml(zone)}">${escapeHtml(zone)}</option>`).join('');
+});
+
+async function loadRewards() {
+  try {
+    const response = await request('/canjes/catalogo');
+    state.rewards = response.recompensas || [];
+    $('#rewards-grid').innerHTML = state.rewards.map((reward) => `<article class="reward-card"><span class="reward-icon">✧</span><h3>${escapeHtml(reward.nombre)}</h3><small>${formatMoney(reward.valor_cop)} · ${formatNumber(reward.puntos)} pts</small><button data-claim="${escapeHtml(reward.id)}">Reclamar</button></article>`).join('');
+  } catch (error) {
+    showToast(`No se pudieron cargar los beneficios: ${error.message}`, 'error');
+  }
+}
+
+async function claimReward(rewardId) {
+  try {
+    const response = await request('/canjes', {
+      method: 'POST',
+      body: JSON.stringify({ cedula: state.user.cedula, recompensa_id: rewardId }),
+    });
+    updateRecyclerBalance(response.usuario);
+    showToast(`Canje listo: ${response.canje.codigo} · ${response.recompensa.nombre}`);
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const claimButton = event.target.closest('[data-claim]');
+  if (claimButton) claimReward(claimButton.dataset.claim);
+});
 
 loadCatalog();
+if (!window.location.hash) window.location.hash = 'inicio';
+renderRoute();
