@@ -1,6 +1,6 @@
 # HACKATON-RETO-2
 
-Backend (API REST) de la plataforma de economía circular y marketplace de reciclaje B2B de Cartagena.
+Plataforma de economía circular y marketplace de reciclaje B2B de Cartagena, con frontend de demo y API REST.
 
 Extrae los precios de referencia de [Estudios de mercado · plas-tic.org](https://plas-tic.org/estudios-de-mercado/)
 (categorías: Papel y cartón, Vidrio, PET, Plástico rígido, Plástico flexible, Otros plásticos y Metales)
@@ -18,10 +18,25 @@ y expone endpoints para calcular el precio y el reparto de valor de un lote.
 
 ```bash
 npm install
-npm start          # http://localhost:3000
+npm start          # frontend + API: http://localhost:3000
 npm run dev        # recarga automática
 npm run verify     # prueba ambos endpoints contra un servidor efímero
 ```
+
+### Frontend
+
+La demo se sirve en `http://localhost:3000` junto con la API. Para ejecutar la interfaz
+sin levantar el backend (usa los precios de respaldo y cálculos locales), ejecuta
+`npm run frontend` y abre `http://localhost:4173`.
+
+La aplicación consulta `GET /api/precios` y `POST /api/marketplace/calcular-lote`.
+Si la API no está disponible, utiliza `data/fallback-2025-05.json` y replica localmente
+el cálculo de subtotal, tasa de impacto, Puntos Verdes y VBA. La URL de la API se configura
+con la variable de entorno `API_URL` (por defecto `http://localhost:3000/api`).
+
+La demo permite cambiar entre Inicio, Reciclador, Organización y Empresas sin iniciar sesión.
+Los lotes, canjes y compras son demostrativos y se mantienen en memoria durante la sesión;
+la compra permite imprimir o guardar el certificado como PDF desde el navegador.
 
 Variables opcionales (ver `.env.example`): `PORT`, `FUENTE_URL`, `SCRAPE_TIMEOUT_MS`, `CACHE_TTL_HORAS`.
 
@@ -147,7 +162,9 @@ Si `precio_personalizado_kg` es `null` se usa el precio de referencia; si se env
 ## Estructura
 
 ```
-server.js                  Bootstrap de Express, CORS y manejo de errores
+server.js                  Bootstrap de Express, frontend estático, CORS y manejo de errores
+public/                    Frontend responsive de Cartagena Circular
+scripts/frontend.js        Servidor frontend independiente para la demo sin API
 src/config.js              Configuración y reglas de negocio
 src/data/material-map.js   Mapeo etiquetas de la web -> IDs del marketplace
 src/services/scraper.js    Fetch + parser de Chart.js embebido

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7faf8">
+    <meta name="description" content="Cartagena Circular conecta recicladores, centros de acopio e industria para transformar residuos en valor.">
+    <title>Cartagena Circular — Economía que vuelve</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" data-view-link="home" aria-label="Cartagena Circular, inicio">
+          <span class="brand-mark" aria-hidden="true"><span>↻</span></span>
+          <span class="brand-copy"><strong>cartagena<span>circular</span></strong><small>ECONOMÍA QUE VUELVE</small></span>
+        </a>
+        <nav class="role-nav" aria-label="Módulos de la plataforma">
+          <button class="role-tab active" data-view="home"><span class="nav-icon">⌂</span> Inicio</button>
+          <button class="role-tab" data-view="recycler"><span class="nav-icon">♧</span> Reciclador</button>
+          <button class="role-tab" data-view="organization"><span class="nav-icon">▦</span> Organización</button>
+          <button class="role-tab" data-view="marketplace"><span class="nav-icon">◈</span> Empresas</button>
+        </nav>
+        <div class="topbar-right">
+          <span class="live-pill"><i></i> <span id="api-status">Conectando</span></span>
+          <button class="mobile-menu" id="mobile-menu" aria-label="Abrir módulos">☰</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="view active" id="view-home">
+          <div class="hero">
+            <div class="hero-copy">
+              <span class="eyebrow"><i class="eyebrow-dot"></i> CARTAGENA, COLOMBIA · DECRETO 1381 DE 2024</span>
+              <h1>El valor de lo que<br>vuelve a <em>circular.</em></h1>
+              <p>Conectamos a quienes recuperan materiales con quienes los transforman. Más valor para el reciclador, trazabilidad para la industria, un futuro más limpio para Cartagena.</p>
+              <div class="hero-actions">
+                <button class="button button-dark" data-go="marketplace">Explorar materiales <span>↗</span></button>
+                <button class="button button-quiet" data-go="recycler">Conoce cómo funciona <span>↓</span></button>
+              </div>
+              <div class="hero-proof"><div class="avatar-stack"><b>R</b><b>C</b><b>I</b><span>+</span></div><span>Una red de <strong>1.987 recicladores</strong><br>y 50 organizaciones locales</span></div>
+            </div>
+            <div class="hero-art" aria-label="Ilustración de economía circular en Cartagena">
+              <div class="art-sun"></div><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+              <div class="art-leaf leaf-one">✦</div><div class="art-leaf leaf-two">✦</div>
+              <div class="art-circle"><span>↻</span></div>
+              <div class="art-water"></div>
+              <div class="art-building building-one"></div><div class="art-building building-two"></div><div class="art-building building-three"></div>
+              <div class="art-label label-one"><span class="label-icon">♻</span><span><b>Material recuperado</b><small>+ valor para todos</small></span></div>
+              <div class="art-label label-two"><span class="label-icon label-blue">↗</span><span><b>Impacto trazable</b><small>Cartagena, Colombia</small></span></div>
+              <div class="art-caption">CERRANDO EL CICLO EN EL CARIBE <span>·</span> 10°23' N, 75°30' O</div>
+            </div>
+          </div>
+          <div class="impact-strip">
+            <div class="impact-heading"><span class="eyebrow">EL CAMBIO SE MIDE</span><strong>Impacto en<br>territorio</strong><small>Una ciudad que convierte<br>residuos en oportunidades.</small></div>
+            <div class="metric"><span class="metric-icon green">↗</span><strong id="metric-kg">0 <small>kg</small></strong><span>Material recuperado</span><small class="metric-note">en la red local</small></div>
+            <div class="metric"><span class="metric-icon blue">✧</span><strong id="metric-points">0</strong><span>Puntos Verdes entregados</span><small class="metric-note">a recicladores de oficio</small></div>
+            <div class="metric"><span class="metric-icon amber">◎</span><strong id="metric-vba">0 <small>t</small></strong><span>Toneladas elegibles para VBA</span><small class="metric-note">Valor Base de Aprovechamiento</small></div>
+            <div class="metric"><span class="metric-icon mint">◌</span><strong id="metric-co2">0 <small>kg</small></strong><span>CO₂ evitado</span><small class="metric-note">estimación de impacto</small></div>
+          </div>
+          <div class="section-block">
+            <div class="section-heading"><div><span class="eyebrow">UN ECOSISTEMA, CUATRO PERSPECTIVAS</span><h2>Tu lugar en la economía circular</h2></div><span class="heading-aside">Cambia de rol en un clic <span>↗</span></span></div>
+            <div class="role-cards">
+              <button class="role-card" data-go="recycler"><span class="card-icon pale-green">♧</span><span class="card-tag">PARA QUIENES RECUPERAN</span><strong>Soy reciclador</strong><p>Encuentra el mejor precio, registra una entrega y suma Puntos Verdes.</p><span class="card-link">Simular por WhatsApp <b>↗</b></span></button>
+              <button class="role-card" data-go="organization"><span class="card-icon pale-amber">▦</span><span class="card-tag">PARA QUIENES CONSOLIDAN</span><strong>Centro de acopio</strong><p>Publica lotes, valida su origen y conecta con nuevos compradores.</p><span class="card-link">Gestionar mi organización <b>↗</b></span></button>
+              <button class="role-card" data-go="marketplace"><span class="card-icon pale-blue">◈</span><span class="card-tag">PARA QUIENES TRANSFORMAN</span><strong>Empresa compradora</strong><p>Compra materiales con trazabilidad y soporte para tus reportes REP.</p><span class="card-link">Ir al marketplace B2B <b>↗</b></span></button>
+            </div>
+          </div>
+          <div class="territory-banner"><div class="banner-mark">↻</div><div><span class="eyebrow">DEL TERRITORIO PARA LA INDUSTRIA</span><strong>De las playas de La Boquilla a Mamonal.</strong><p>Una ruta transparente que reconoce el trabajo de quienes mantienen Cartagena en movimiento.</p></div><button class="button button-outline" data-go="marketplace">Ver lotes disponibles <span>↗</span></button></div>
+        </section>
+
+        <section class="view" id="view-recycler">
+          <div class="page-intro"><div><span class="eyebrow"><i class="eyebrow-dot"></i> PORTAL DEL RECICLADOR</span><h1>Tu trabajo <em>vale más.</em></h1><p>Consulta precios, encuentra un punto de entrega y convierte cada kilo en nuevas oportunidades.</p></div><span class="demo-badge">DEMO · SIN REGISTRO</span></div>
+          <div class="recycler-grid">
+            <section class="panel chat-panel">
+              <div class="panel-head"><div class="panel-title"><span class="panel-icon whatsapp-icon">◉</span><div><h2>Asistente de entregas</h2><small>Simulador WhatsApp · Respuesta inmediata</small></div></div><span class="online-dot">En línea</span></div>
+              <div class="chat-area" id="chat-area" aria-live="polite">
+                <div class="bot-message">¡Hola! 👋 Soy tu asistente de <b>Cartagena Circular</b>. Cuéntame qué material tienes y te ayudo a encontrar el mejor punto de entrega.<span class="chat-time">Ahora</span></div>
+                <div class="quick-replies"><span>Prueba una opción</span><button data-chat="Tengo 25 kg de PET en La Boquilla">25 kg PET · La Boquilla</button><button data-chat="Tengo 40 kg de Plástico Rígido en Caño Juan Angola">40 kg rígido · Caño Juan Angola</button></div>
+              </div>
+              <form class="chat-composer" id="chat-form"><input id="chat-input" placeholder="Ej. Tengo 25 kg de PET en La Boquilla" autocomplete="off" aria-label="Describe tu material"><button aria-label="Enviar mensaje">↑</button></form>
+              <div class="chat-foot"><span>♧</span> No necesitas descargar ninguna aplicación</div>
+            </section>
+            <section class="panel wallet-panel">
+              <div class="wallet-top"><div><span class="wallet-caption">TU BILLETERA</span><span class="wallet-privacy">Vista demostrativa</span></div><span class="wallet-symbol">✧</span></div>
+              <div class="wallet-balance"><strong id="wallet-points">2.450</strong><span>Puntos Verdes</span></div>
+              <div class="wallet-equivalent">Equivalentes a <b id="wallet-cop">$ 24.500 COP</b></div>
+              <div class="wallet-progress"><span></span></div><div class="wallet-next"><span>Meta: bono mercado $20.000</span><b>83%</b></div>
+              <button class="button button-wallet" id="scan-qr"><span>▦</span> Simular escaneo en acopio <b>→</b></button>
+              <div class="wallet-divider"></div>
+              <div class="rewards-heading"><div><span class="eyebrow">CATÁLOGO DE RECOMPENSAS</span><h2>Elige tu próximo logro</h2></div><span class="rewards-count">4 opciones</span></div>
+              <div class="rewards-list" id="rewards-list"></div>
+              <div class="wallet-foot">Cada Punto Verde equivale a <b>$10 COP</b> · Canje demostrativo</div>
+            </section>
+          </div>
+          <section class="panel digital-card">
+            <div class="digital-card-copy"><span class="eyebrow">IDENTIFICACIÓN DIGITAL</span><h2>Tu carné, siempre contigo.</h2><p>Presenta tu código o carné físico en cualquier centro aliado. No necesitas un smartphone para recibir tus puntos.</p><span class="member-id">RECICLADOR ALIADO <b>·</b> CARTAGENA</span><strong>CTG-<span id="member-code">00842</span></strong></div>
+            <div class="qr-card" aria-label="Código QR demostrativo"><div class="qr-pattern" id="member-qr"></div><span>ESCANEA EN EL CENTRO DE ACOPIO</span></div>
+            <div class="digital-card-side"><span class="card-check">✓</span><b>Tu identidad protege<br>el valor de tu trabajo.</b><small>Vinculado a la red de recicladores<br>de Cartagena Circular.</small></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-organization">
+          <div class="page-intro"><div><span class="eyebrow"><i class="eyebrow-dot"></i> PORTAL DE ORGANIZACIONES</span><h1>De la recolección <em>al valor.</em></h1><p>Consolida, valida y publica materiales con trazabilidad de origen para nuevos compradores.</p></div><span class="demo-badge amber-badge">DECRETO 1381 / 2024</span></div>
+          <div class="org-layout">
+            <section class="panel form-panel">
+              <div class="panel-head"><div class="panel-title"><span class="panel-icon pale-amber">＋</span><div><h2>Publicar un nuevo lote</h2><small>Completa los datos para validar y publicar</small></div></div><span class="step-indicator">01 <i>/</i> 02</span></div>
+              <form id="lot-form">
+                <div class="form-grid">
+                  <label class="field full-field"><span>Material reciclable <b>*</b></span><select id="material-select" required></select><small id="material-price-hint">Precio de referencia Acoplásticos</small></label>
+                  <label class="field"><span>Cantidad disponible <b>*</b></span><div class="input-unit"><input id="quantity-input" type="number" min="1" step="1" placeholder="Ej. 500" required><span>kg</span></div></label>
+                  <label class="field"><span>Precio de venta por kg <b>*</b></span><div class="input-unit"><span class="prefix">$</span><input id="price-input" type="number" min="1" step="1" placeholder="Autocompletado" required><span>COP</span></div></label>
+                  <label class="field full-field"><span>Zona de origen <b>*</b></span><select id="origin-select" required><option value="">Selecciona el origen del material</option><option>La Boquilla / Playas</option><option>Caño Juan Angola</option><option>Ciénaga de la Virgen</option><option>Centro Histórico / Bocagrande</option><option>Zona Industrial / Mamonal</option><option>Mercado de Bazurto</option></select></label>
+                  <label class="field full-field"><span>Códigos de recicladores aportantes</span><input id="contributors-input" placeholder="#CTG-842, #CTG-119"><small>Separa los códigos con coma. Puedes agregarlos después.</small></label>
+                  <label class="independent-check full-field"><input type="checkbox" id="independent-check"><span class="check-box"></span><span><b>Vinculación inclusiva</b><small>Este lote incluye a una persona recicladora independiente (no formalizada).</small></span><span class="inclusion-pill">43% no formalizado</span></label>
+                </div>
+                <div class="live-calc" id="live-calc"><div class="calc-head"><span class="calc-pulse"></span><b>Calculadora de impacto en vivo</b><span id="calc-state">Completa cantidad y material</span></div><div class="calc-values"><div><small>Recibe el centro de acopio</small><strong id="calc-subtotal">$ 0</strong></div><div><small>Puntos Verdes generados</small><strong id="calc-points">0 <i>pts</i></strong></div><div><small>VBA estimado · Veolia</small><strong id="calc-vba">$ 0</strong></div></div><div class="calc-note">Estimación basada en precios de referencia y VBA de $174,94 COP/kg.</div></div>
+                <button class="button button-dark submit-lot" type="submit">Validar y publicar lote <span>↗</span></button>
+              </form>
+            </section>
+            <aside class="org-aside">
+              <section class="panel org-profile"><span class="org-logo">RC</span><div><h3>Asociación Recicla Cartagena</h3><span>Centro de acopio aliado · El Bosque</span></div><span class="verified-badge">✓ Validada</span><div class="org-stats"><div><strong id="org-lot-count">06</strong><small>Lotes activos</small></div><div><strong id="org-kg-total">2.450 <i>kg</i></strong><small>Material consolidado</small></div><div><strong>18</strong><small>Recicladores aliados</small></div></div></section>
+              <section class="panel trace-panel"><span class="trace-icon">◈</span><span class="eyebrow">TRAZABILIDAD QUE GENERA VALOR</span><h3>Una historia detrás de cada kilo.</h3><p>Los compradores reciben un pasaporte digital con origen, peso, organización aliada y aporte al territorio.</p><div class="trace-feature"><span>✓</span> Registro auditable de origen</div><div class="trace-feature"><span>✓</span> Aporte al fondo de recicladores</div><div class="trace-feature"><span>✓</span> Soporte de reporte REP</div></section>
+            </aside>
+          </div>
+          <section class="panel active-lots">
+            <div class="table-heading"><div><span class="eyebrow">CENTRO DE ACOPIO · EL BOSQUE</span><h2>Lotes activos <span id="active-lot-total">6</span></h2></div><button class="button button-outline small-button" data-go="marketplace">Ver marketplace <span>↗</span></button></div>
+            <div class="table-scroll"><table><thead><tr><th>LOTE / MATERIAL</th><th>ORIGEN</th><th>CANTIDAD</th><th>PRECIO / KG</th><th>ESTADO</th></tr></thead><tbody id="organization-lots"></tbody></table></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-marketplace">
+          <div class="market-hero"><div><span class="eyebrow"><i class="eyebrow-dot"></i> ABASTECIMIENTO CIRCULAR · CARTAGENA</span><h1>Materiales con <em>historia.</em></h1><p>Abastece tu operación con materiales recuperados y validados por organizaciones locales. Cada compra deja una huella positiva, medible y verificable.</p><div class="market-hero-tags"><span>✓ Origen verificado</span><span>✓ Impacto transparente</span><span>✓ Soporte Ley REP</span></div></div><div class="market-counter"><span>DISPONIBLE EN CARTAGENA</span><strong id="market-kg-total">2.450 <small>kg</small></strong><small>en materiales trazables</small><div class="counter-line"></div><span><b id="market-lot-total">06</b> lotes listos para industria</span></div></div>
+          <div class="market-toolbar"><div><span class="eyebrow">CATÁLOGO DE MATERIALES</span><h2>Encuentra tu próximo lote</h2></div><div class="filter-group"><label><span>Material</span><select id="filter-category"><option value="">Todas las categorías</option></select></label><label><span>Zona</span><select id="filter-origin"><option value="">Todas las zonas</option><option>La Boquilla / Playas</option><option>Caño Juan Angola</option><option>Ciénaga de la Virgen</option><option>Centro Histórico / Bocagrande</option><option>Zona Industrial / Mamonal</option><option>Mercado de Bazurto</option></select></label><label><span>Estado</span><select id="filter-status"><option value="available">Disponible</option><option value="all">Todos</option><option value="sold">Vendido / Reservado</option></select></label></div></div>
+          <div class="market-results"><span id="result-count">6 lotes disponibles</span><span class="sort-label">Precio de referencia · COP/kg <b>↕</b></span></div>
+          <div class="lot-grid" id="market-lots"></div>
+          <div class="market-footnote"><span>◈</span><p><b>Un precio claro, un impacto que cuenta.</b> El valor del material llega íntegro al centro de acopio. La empresa compradora asume una tasa de impacto y trazabilidad del 10%, distribuida entre el fondo de Puntos Verdes (6%) y la sostenibilidad de la plataforma (4%).</p></div>
+        </section>
+      </main>
+      <footer class="footer"><a class="footer-brand" href="#" data-view-link="home">↻ Cartagena Circular</a><span>Economía circular con impacto local · Cartagena, Colombia</span><span>Demo interactiva · 2026</span></footer>
+    </div>
+
+    <div class="modal-backdrop" id="modal-backdrop" aria-hidden="true">
+      <section class="purchase-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button class="modal-close" id="modal-close" aria-label="Cerrar">×</button>
+        <div id="purchase-content"></div>
+      </section>
+    </div>
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+    <script src="/runtime-config.js" defer></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

@@ -1,5 +1,7 @@
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
+const QRCode = require('qrcode');
 
 const { PORT, MONEDA, UNIDAD, VBA_CARTAGENA_COP_KG } = require('./src/config');
 const { iniciarCatalogo, obtenerCatalogo, metaCache } = require('./src/services/catalogo');
@@ -13,7 +15,7 @@ function createApp() {
   app.use(cors({ origin: '*' }));
   app.use(express.json({ limit: '256kb' }));
 
-  app.get('/', (req, res) => {
+  app.get('/api', (req, res) => {
     res.json({
       nombre: 'Econova Reto 2 · API de economía circular',
       descripcion:
@@ -27,6 +29,33 @@ function createApp() {
       },
       documentacion: 'README.md',
     });
+  });
+
+  app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  });
+
+  app.get('/runtime-config.js', (req, res) => {
+    const apiUrl = process.env.API_URL || 'http://localhost:3000/api';
+    res.type('application/javascript').send(`window.ECONOVA_API_URL = ${JSON.stringify(apiUrl)};`);
+  });
+
+  app.get('/demo-qr', async (req, res, next) => {
+    const text = typeof req.query.text === 'string' ? req.query.text : '';
+    if (!text || text.length > 200) {
+      return res.status(400).json({ error: 'El contenido del código QR debe tener entre 1 y 200 caracteres.' });
+    }
+
+    try {
+      const svg = await QRCode.toString(text, {
+        type: 'svg',
+        margin: 1,
+        color: { dark: '#17392c', light: '#ffffff' },
+      });
+      return res.type('image/svg+xml').send(svg);
+    } catch (error) {
+      return next(error);
+    }
   });
 
   app.get('/api/health', (req, res) => {
@@ -54,6 +83,8 @@ function createApp() {
 
   app.use('/api/precios', preciosRouter);
   app.use('/api/marketplace', marketplaceRouter);
+  app.use('/demo-data', express.static(path.join(__dirname, 'data'), { index: false }));
+  app.use(express.static(path.join(__dirname, 'public')));
 
   app.use((req, res) => {
     res.status(404).json({
