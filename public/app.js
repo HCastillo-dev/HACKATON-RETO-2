@@ -10,6 +10,7 @@ const ZONES = [
   'Mercado de Bazurto',
   'Canal Ricaurte / Olaya Herrera',
 ];
+const ACCESS_DENIED_MESSAGE = 'C�dula no registrada en el censo oficial. Solicita tu alta con el administrador de tu organizaci�n o del programa.';
 const state = {
   route: 'inicio',
   categories: [],
@@ -111,6 +112,9 @@ function renderRoute() {
   }
   if (state.route === 'organizacion' && state.user?.rol === 'organizacion' && $('#org-pane-mapa').classList.contains('active')) {
     window.setTimeout(() => initHeatMap('organization-map'), 150);
+  }
+  if (state.route === 'admin-panel-ctg') {
+    renderAdminPanel();
   }
 }
 
@@ -583,6 +587,18 @@ $('#refresh-offers').addEventListener('click', loadOffers);
 $('#modal-close').addEventListener('click', closeModal);
 $('#modal-backdrop').addEventListener('click', (event) => { if (event.target.id === 'modal-backdrop') closeModal(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
+const adminLoginForm = $('#admin-login-form');
+if (adminLoginForm) adminLoginForm.addEventListener('submit', adminLogin);
+const adminLogoutBtn = $('#admin-logout');
+if (adminLogoutBtn) adminLogoutBtn.addEventListener('click', adminLogout);
+const adminUserForm = $('#admin-user-form');
+if (adminUserForm) adminUserForm.addEventListener('submit', submitAdminUser);
+const adminDownloadTemplate = $('#admin-download-template');
+if (adminDownloadTemplate) adminDownloadTemplate.addEventListener('click', downloadAdminCsvTemplate);
+const adminImportCsvBtn = $('#admin-import-csv');
+if (adminImportCsvBtn) adminImportCsvBtn.addEventListener('click', importAdminCsv);
+const adminRefreshUsersBtn = $('#admin-refresh-users');
+if (adminRefreshUsersBtn) adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);
 window.addEventListener('hashchange', renderRoute);
 updateRoleTabs();
 
