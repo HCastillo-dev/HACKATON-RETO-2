@@ -3,14 +3,16 @@ const { once } = require('events');
 const { createApp } = require('../server');
 const { DataStore } = require('../src/services/dataStore');
 
+const ADMIN_KEY = 'CTG-ADMIN-2026';
+
 async function json(url, options) {
   const response = await fetch(url, options);
   const payload = await response.json();
   return { response, payload };
 }
 
-function post(body) {
-  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+function post(body, headers = {}) {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) };
 }
 
 (async () => {
@@ -20,31 +22,50 @@ function post(body) {
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const recyclerId = '1234567890';
   const organizationId = '900123456';
+  const adminHeaders = { 'x-admin-key': ADMIN_KEY };
 
   try {
     const config = await json(`${base}/config`);
     assert.strictEqual(config.payload.persistencia, 'local');
     const emptyLots = await json(`${base}/marketplace/lotes`);
-    assert.deepStrictEqual(emptyLots.payload.lotes, [], 'el catálogo comienza vacío');
+    assert.deepStrictEqual(emptyLots.payload.lotes, [], 'el cat?logo comienza vac?o');
 
-    const newUserLookup = await json(`${base}/usuarios/consultar`, post({ cedula: recyclerId }));
-    assert.strictEqual(newUserLookup.response.status, 200);
-    assert.deepStrictEqual(newUserLookup.payload, { existe: false, usuario: null });
-    const recycler = await json(`${base}/usuarios`, post({ cedula: recyclerId, nombre: 'Recicladora de prueba', rol: 'reciclador' }));
+    // Autoregistro p?blico deshabilitado: c?dula no censada debe ser rechazada.
+    const deniedLookup = await json(`${base}/usuarios/consultar`, post({ cedula: recyclerId, rol: 'reciclador' }));
+    assert.strictEqual(deniedLookup.response.status, 403);
+    assert.ok(String(deniedLookup.payload.error.mensaje).includes('censo oficial'));
+
+    const recycler = await json(`${base}/admin/usuarios`, post({
+      cedula: recyclerId,
+      nombre: 'Recicladora de prueba',
+      rol: 'reciclador',
+      organizacion_asociada: 'Independiente',
+      puntos_iniciales: 0,
+    }, adminHeaders));
     assert.strictEqual(recycler.response.status, 201);
-    const existingUserLookup = await json(`${base}/usuarios/consultar`, post({ cedula: recyclerId }));
+    const existingUserLookup = await json(`${base}/usuarios/consultar`, post({ cedula: recyclerId, rol: 'reciclador' }));
+    assert.strictEqual(existingUserLookup.response.status, 200);
     assert.strictEqual(existingUserLookup.payload.existe, true);
     assert.strictEqual(existingUserLookup.payload.usuario.cedula, recyclerId);
-    const organization = await json(`${base}/usuarios`, post({ cedula: organizationId, nombre: 'Acopio de prueba', rol: 'organizacion' }));
+    const wrongRole = await json(`${base}/usuarios/consultar`, post({ cedula: recyclerId, rol: 'organizacion' }));
+    assert.strictEqual(wrongRole.response.status, 403);
+
+    const organization = await json(`${base}/admin/usuarios`, post({
+      cedula: organizationId,
+      nombre: 'Acopio de prueba',
+      rol: 'organizacion',
+      organizacion_asociada: 'Centro Acopio El Bosque',
+      puntos_iniciales: 0,
+    }, adminHeaders));
     assert.strictEqual(organization.response.status, 201);
-    const duplicate = await json(`${base}/usuarios`, post({ cedula: recyclerId, nombre: 'Duplicada', rol: 'reciclador' }));
+    const duplicate = await json(`${base}/admin/usuarios`, post({ cedula: recyclerId, nombre: 'Duplicada', rol: 'reciclador' }, adminHeaders));
     assert.strictEqual(duplicate.response.status, 409);
 
     const delivery = await json(`${base}/entregas`, post({
       cedula: recyclerId,
       material_id: 'pet_cristal_compactado',
       cantidad_kg: 25,
-      zona: 'Caño Juan Angola',
+      zona: 'Ca\u00f1o Juan Angola',
     }));
     assert.strictEqual(delivery.response.status, 201);
     assert.ok(delivery.payload.calculo.puntos_verdes_generados.total_puntos > 0);
@@ -53,7 +74,7 @@ function post(body) {
       material_id: 'pet_cristal_compactado',
       cantidad_kg: 50,
       precio_kg: 2512,
-      zona: 'Caño Juan Angola',
+      zona: 'Ca\u00f1o Juan Angola',
       organizacion_cedula: organizationId,
       contribuyentes_cedulas: [recyclerId],
     };
@@ -90,8 +111,8 @@ function post(body) {
     assert.strictEqual(insufficient.response.status, 409);
 
     const report = await json(`${base}/mapa-calor/reportes`, post({
-      tipo: 'Plásticos acumulados',
-      zona: 'Caño Juan Angola',
+      tipo: 'Pl?sticos acumulados',
+      zona: 'Ca\u00f1o Juan Angola',
       latitud: 10.4285,
       longitud: -75.5250,
       intensidad: 0.8,
@@ -101,16 +122,16 @@ function post(body) {
     assert.strictEqual(map.payload.centro.latitud, 10.3910);
     assert.strictEqual(map.payload.centro.longitud, -75.4794);
     assert.strictEqual(map.payload.fuentes.puntos_criticos, 7);
-    assert.ok(map.payload.puntos.length >= 9, 'el mapa combina focos críticos con entregas y reportes');
+    assert.ok(map.payload.puntos.length >= 9, 'el mapa combina focos cr?ticos con entregas y reportes');
     assert.ok(map.payload.puntos.some((point) => point.id === report.payload.id));
 
     const invalidId = await json(`${base}/usuarios/cedula-no-numerica`);
     assert.strictEqual(invalidId.response.status, 400);
-    console.log('Flujos locales verificados: perfiles, entregas/puntos, publicación, ofertas, compras, canjes y mapa.');
+    console.log('Flujos locales verificados: acceso censado, entregas/puntos, publicaci?n, ofertas, compras, canjes y mapa.');
   } finally {
     await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 })().catch((error) => {
-  console.error('Falló la verificación de flujos de datos:', error);
+  console.error('Fall? la verificaci?n de flujos de datos:', error);
   process.exitCode = 1;
 });

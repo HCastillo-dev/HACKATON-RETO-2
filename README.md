@@ -56,8 +56,28 @@ si se identifica uno, `DATOS_GOV_DATASET_ID` permite configurar su recurso Socra
 los reportes dinámicos son los registros de entregas y reportes ambientales de la plataforma.
 
 Variables opcionales (ver `.env.example`): `PORT`, `API_URL`, `USE_SUPABASE`, `SUPABASE_URL`,
-`SUPABASE_ANON_KEY`, `LOCAL_STORE_FILE`, `DATOS_GOV_DATASET_ID`, `FUENTE_URL`,
-`SCRAPE_TIMEOUT_MS` y `CACHE_TTL_HORAS`.
+`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (recomendada en Supabase), `LOCAL_STORE_FILE`,
+`ADMIN_SECRET_KEY`, `DATOS_GOV_DATASET_ID`, `FUENTE_URL`, `SCRAPE_TIMEOUT_MS` y `CACHE_TTL_HORAS`.
+
+## Panel administrativo (censo oficial)
+
+- Ruta oculta (no aparece en men?): `#admin-panel-ctg`
+- Al entrar pide **Clave Maestra de Administrador** (validada en backend con `POST /api/admin/login`).
+- Clave por defecto de pruebas locales: `CTG-ADMIN-2026` (configurable con `ADMIN_SECRET_KEY`).
+- Endpoints protegidos con header `x-admin-key`:
+  - `POST /api/admin/usuarios` (registro manual individual)
+  - `POST /api/admin/usuarios/csv` (carga masiva CSV)
+  - `GET /api/admin/usuarios` (listado de censo)
+- Formato CSV (coma o punto y coma): `cedula,nombre,rol,organizacion`
+  - Ejemplo:
+    - `1047412345,Carlos Perez,reciclador,Asociacion Recicla Cartagena`
+    - `1047498765,Maria Gomez,organizacion,Centro Acopio El Bosque`
+
+## Acceso por rol
+
+- **Reciclador / Organizaci?n**: acceso solo con c?dula registrada en censo oficial. No hay autoregistro p?blico.
+- Si la c?dula no existe o no corresponde al rol: se muestra acceso denegado con instrucci?n de solicitar alta al administrador.
+- **Empresa**: mantiene acceso libre (sin c?dula).
 
 ## Endpoints
 

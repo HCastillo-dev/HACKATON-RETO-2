@@ -1,4 +1,4 @@
-const path = require('path');
+﻿const path = require('path');
 
 const RAIZ = path.join(__dirname, '..');
 
@@ -23,4 +23,5 @@ module.exports = {
   FEE_PLATAFORMA: 0.04, // 4% del subtotal
   VALOR_PUNTO_COP: 10, // 1 Punto Verde = 10 COP
   VBA_CARTAGENA_COP_KG: 174.94, // Valor Base de Aprovechamiento (informativo)
+  ADMIN_SECRET_KEY: process.env.ADMIN_SECRET_KEY || 'CTG-ADMIN-2026',
 };

@@ -1,4 +1,4 @@
-const fs = require('fs');
+﻿const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
@@ -26,10 +26,26 @@ function clone(value) {
 }
 
 function cleanState(state) {
-  return Object.fromEntries(Object.keys(EMPTY_STATE).map((table) => [
+  const base = Object.fromEntries(Object.keys(EMPTY_STATE).map((table) => [
     table,
     Array.isArray(state?.[table]) ? state[table] : [],
   ]));
+  base.usuarios = base.usuarios.map((user) => ({
+    ...user,
+    organizacion_asociada: user.organizacion_asociada || '',
+    puntos_verdes: Number.isFinite(Number(user.puntos_verdes)) ? Number(user.puntos_verdes) : 0,
+  }));
+  return base;
+}
+
+function normalizeUserInput(input) {
+  return {
+    cedula: String(input?.cedula || '').trim(),
+    nombre: String(input?.nombre || '').trim(),
+    rol: String(input?.rol || '').trim().toLowerCase(),
+    organizacion_asociada: String(input?.organizacion_asociada || '').trim(),
+    puntos_iniciales: Number.isInteger(Number(input?.puntos_iniciales)) ? Number(input.puntos_iniciales) : 0,
+  };
 }
 
 class DataStore {
@@ -44,9 +60,9 @@ class DataStore {
 
     if (this.useSupabase) {
       const url = options.url || process.env.SUPABASE_URL;
-      const key = options.anonKey || process.env.SUPABASE_ANON_KEY;
+      const key = options.serviceRoleKey || process.env.SUPABASE_SERVICE_ROLE_KEY || options.anonKey || process.env.SUPABASE_ANON_KEY;
       if (!this.client && (!url || !key)) {
-        throw new Error('USE_SUPABASE=true requiere SUPABASE_URL y SUPABASE_ANON_KEY.');
+        throw new Error('USE_SUPABASE=true requiere SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (o SUPABASE_ANON_KEY).');
       }
       if (!this.client) {
         this.client = createClient(url, key, {
@@ -99,19 +115,96 @@ class DataStore {
     return clone(this.state.usuarios.find((user) => user.cedula === cedula) || null);
   }
 
-  async registerUser({ cedula, nombre, rol }) {
+  async listUsers() {
+    if (this.useSupabase) return this.rpc('listar_usuarios_admin', {});
+    return clone([...this.state.usuarios].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)));
+  }
+
+  async registerUser(input) {
+    const userInput = normalizeUserInput(input);
     if (this.useSupabase) {
-      return this.rpc('registrar_usuario', { p_cedula: cedula, p_nombre: nombre, p_rol: rol });
+      return this.rpc('registrar_usuario_admin', {
+        p_cedula: userInput.cedula,
+        p_nombre: userInput.nombre,
+        p_rol: userInput.rol,
+        p_organizacion_asociada: userInput.organizacion_asociada,
+        p_puntos_iniciales: userInput.puntos_iniciales,
+      });
     }
-    if (this.state.usuarios.some((user) => user.cedula === cedula)) {
+    if (this.state.usuarios.some((user) => user.cedula === userInput.cedula)) {
       throw new DataStoreError('Ya existe un perfil con esa cédula.', 409, 'USUARIO_EXISTENTE');
     }
-    const user = { cedula, nombre, rol, puntos_verdes: 0, created_at: new Date().toISOString() };
+    const user = {
+      cedula: userInput.cedula,
+      nombre: userInput.nombre,
+      rol: userInput.rol,
+      organizacion_asociada: userInput.organizacion_asociada,
+      puntos_verdes: userInput.puntos_iniciales,
+      created_at: new Date().toISOString(),
+    };
     this.state.usuarios.push(user);
     this.persistLocalState();
     return clone(user);
   }
 
+
+  async registerUsersBatch(inputs) {
+    const normalized = inputs.map(normalizeUserInput);
+    if (this.useSupabase) {
+      // Inserción en lote vía tabla (backend con service role). Si RLS/clave no lo permite,
+      // caemos a registro fila por fila por RPC administrativa.
+      try {
+        const rows = normalized.map((user) => ({
+          cedula: user.cedula,
+          nombre: user.nombre,
+          rol: user.rol,
+          organizacion_asociada: user.organizacion_asociada,
+          puntos_verdes: user.puntos_iniciales,
+        }));
+        const { data, error } = await this.client.from('usuarios').insert(rows).select();
+        if (error) throw error;
+        return { inserted: Array.isArray(data) ? data.length : rows.length, duplicates: 0, errors: [] };
+      } catch (error) {
+        let inserted = 0;
+        let duplicates = 0;
+        const errors = [];
+        for (const user of normalized) {
+          try {
+            await this.registerUser(user);
+            inserted += 1;
+          } catch (err) {
+            if (err?.status === 409 || err?.code === 'CONFLICTO' || err?.code === 'USUARIO_EXISTENTE') {
+              duplicates += 1;
+            } else {
+              errors.push(`No se pudo registrar ${user.cedula}: ${err.message || 'error'}`);
+            }
+          }
+        }
+        return { inserted, duplicates, errors };
+      }
+    }
+
+    let inserted = 0;
+    let duplicates = 0;
+    const errors = [];
+    for (const user of normalized) {
+      if (this.state.usuarios.some((item) => item.cedula === user.cedula)) {
+        duplicates += 1;
+        continue;
+      }
+      this.state.usuarios.push({
+        cedula: user.cedula,
+        nombre: user.nombre,
+        rol: user.rol,
+        organizacion_asociada: user.organizacion_asociada,
+        puntos_verdes: user.puntos_iniciales,
+        created_at: new Date().toISOString(),
+      });
+      inserted += 1;
+    }
+    if (inserted > 0) this.persistLocalState();
+    return { inserted, duplicates, errors };
+  }
   async listLots(filters = {}) {
     if (this.useSupabase) {
       return this.rpc('listar_lotes', {

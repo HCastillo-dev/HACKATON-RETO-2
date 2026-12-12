@@ -133,6 +133,72 @@ async function json(ruta, opciones) {
       return `${casos.length} casos rechazados`;
     });
 
+    await probar('POST /api/admin/usuarios rechaza peticiones sin x-admin-key (401)', async () => {
+      const { respuesta, cuerpo } = await json(`${base}/api/admin/usuarios`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cedula: '1047412345', nombre: 'Carlos Perez', rol: 'reciclador', organizacion_asociada: 'Asociacion Recicla Cartagena', puntos_iniciales: 0 }),
+      });
+      assert.strictEqual(respuesta.status, 401);
+      assert.strictEqual(cuerpo.error.codigo, 'NO_AUTORIZADO');
+
+      const sinKeyCsv = await json(`${base}/api/admin/usuarios/csv`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ csv: 'cedula,nombre,rol,organizacion\n1047498765,Maria Gomez,organizacion,Centro Acopio El Bosque' }),
+      });
+      assert.strictEqual(sinKeyCsv.respuesta.status, 401);
+      return 'creaci?n individual y CSV protegidas';
+    });
+
+    await probar('Admin registra usuario individual y lote CSV; la c?dula queda validada para acceso', async () => {
+      const admin = { 'Content-Type': 'application/json', 'x-admin-key': 'CTG-ADMIN-2026' };
+      const individual = await json(`${base}/api/admin/usuarios`, {
+        method: 'POST',
+        headers: admin,
+        body: JSON.stringify({ cedula: '1047412345', nombre: 'Carlos Perez', rol: 'reciclador', organizacion_asociada: 'Asociacion Recicla Cartagena', puntos_iniciales: 10 }),
+      });
+      assert.strictEqual(individual.respuesta.status, 201);
+      assert.strictEqual(individual.cuerpo.usuario.cedula, '1047412345');
+      assert.strictEqual(individual.cuerpo.usuario.organizacion_asociada, 'Asociacion Recicla Cartagena');
+      assert.strictEqual(individual.cuerpo.usuario.puntos_verdes, 10);
+
+      const csv = [
+        'cedula;nombre;rol;organizacion',
+        '1047412345;Carlos Perez;reciclador;Asociacion Recicla Cartagena',
+        '1047498765;Maria Gomez;organizacion;Centro Acopio El Bosque',
+        ';Sin Cedula;reciclador;X',
+      ].join('\n');
+      const lote = await json(`${base}/api/admin/usuarios/csv`, {
+        method: 'POST',
+        headers: admin,
+        body: JSON.stringify({ csv }),
+      });
+      assert.strictEqual(lote.respuesta.status, 201);
+      assert.strictEqual(lote.cuerpo.resumen.registrados, 1);
+      assert.strictEqual(lote.cuerpo.resumen.duplicados, 1);
+      assert.strictEqual(lote.cuerpo.resumen.invalidos, 1);
+      assert.match(lote.cuerpo.mensaje, /1 usuarios registrados correctamente, 1 duplicados omitidos/);
+
+      const consultaOk = await json(`${base}/api/usuarios/consultar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cedula: '1047498765', rol: 'organizacion' }),
+      });
+      assert.strictEqual(consultaOk.respuesta.status, 200);
+      assert.strictEqual(consultaOk.cuerpo.existe, true);
+      assert.strictEqual(consultaOk.cuerpo.usuario.nombre, 'Maria Gomez');
+
+      const consultaDenegada = await json(`${base}/api/usuarios/consultar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cedula: '9999999999', rol: 'reciclador' }),
+      });
+      assert.strictEqual(consultaDenegada.respuesta.status, 403);
+      assert.match(consultaDenegada.cuerpo.error.mensaje, /C?dula no registrada en el censo oficial/);
+      return `registrados=${lote.cuerpo.resumen.registrados}, duplicados=${lote.cuerpo.resumen.duplicados}`;
+    });
+
     await probar('JSON malformado y rutas inexistentes responden JSON (400/404)', async () => {
       const invalido = await fetch(`${base}/api/marketplace/calcular-lote`, {
         method: 'POST',

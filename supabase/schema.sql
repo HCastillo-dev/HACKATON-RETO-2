@@ -70,6 +70,9 @@ alter table public.ofertas_b2b enable row level security;
 alter table public.canjes_puntos enable row level security;
 alter table public.reportes_mapa_calor enable row level security;
 
+-- Sin policies: acceso anon/authenticated bloqueado por defecto (RLS habilitado).
+-- El backend usa funciones SECURITY DEFINER controladas / service role.
+
 create or replace function public.obtener_usuario_por_cedula(p_cedula text)
 returns jsonb
 language sql
@@ -344,13 +347,72 @@ end;
 $$;
 
 create or replace function public.listar_reportes_mapa()
-returns setof public.reportes_mapa_calor
+returns table (
+  id uuid,
+  fuente text,
+  tipo text,
+  zona text,
+  latitud double precision,
+  longitud double precision,
+  intensidad double precision,
+  cantidad_kg numeric(14, 2),
+  material_id text,
+  material_nombre text,
+  categoria text,
+  puntos_generados integer,
+  created_at timestamptz
+)
 language sql
 security definer
 set search_path = public
 stable
-as $$
-  select r.* from public.reportes_mapa_calor r order by r.created_at desc limit 2000;
-$$;
+as 
+  select
+    r.id,
+    r.fuente,
+    r.tipo,
+    r.zona,
+    r.latitud,
+    r.longitud,
+    r.intensidad,
+    r.cantidad_kg,
+    r.material_id,
+    r.material_nombre,
+    r.categoria,
+    r.puntos_generados,
+    r.created_at
+  from public.reportes_mapa_calor r
+  order by r.created_at desc
+  limit 2000;
+;
 
+-- Endurecimiento: estas funciones se ejecutan solo desde backend controlado.
+-- Si migras a acceso directo desde cliente, reemplaza por RLS + auth.uid() y revoca SECURITY DEFINER.
 revoke all on function public.acreditar_puntos_lote(uuid, integer) from public;
+revoke all on function public.obtener_usuario_por_cedula(text) from public;
+revoke all on function public.registrar_usuario_admin(text, text, text, text, integer) from public;
+revoke all on function public.listar_usuarios_admin() from public;
+revoke all on function public.listar_lotes(text, text, text) from public;
+revoke all on function public.crear_lote(uuid, text, text, text, text, numeric, numeric, text, text, text, text[], integer) from public;
+revoke all on function public.comprar_lote(uuid, integer) from public;
+revoke all on function public.crear_oferta_b2b(uuid, uuid, text, numeric, text) from public;
+revoke all on function public.listar_ofertas_organizacion(text) from public;
+revoke all on function public.responder_oferta_b2b(uuid, text, text, integer) from public;
+revoke all on function public.registrar_entrega(text, text, text, text, numeric, integer, text, double precision, double precision, double precision) from public;
+revoke all on function public.canjear_puntos(text, text, integer, integer, text) from public;
+revoke all on function public.registrar_reporte_mapa(text, text, text, double precision, double precision, double precision, numeric) from public;
+revoke all on function public.listar_reportes_mapa() from public;
+
+grant execute on function public.obtener_usuario_por_cedula(text) to anon, authenticated, service_role;
+grant execute on function public.registrar_usuario_admin(text, text, text, text, integer) to service_role;
+grant execute on function public.listar_usuarios_admin() to service_role;
+grant execute on function public.listar_lotes(text, text, text) to anon, authenticated, service_role;
+grant execute on function public.crear_lote(uuid, text, text, text, text, numeric, numeric, text, text, text, text[], integer) to anon, authenticated, service_role;
+grant execute on function public.comprar_lote(uuid, integer) to anon, authenticated, service_role;
+grant execute on function public.crear_oferta_b2b(uuid, uuid, text, numeric, text) to anon, authenticated, service_role;
+grant execute on function public.listar_ofertas_organizacion(text) to anon, authenticated, service_role;
+grant execute on function public.responder_oferta_b2b(uuid, text, text, integer) to anon, authenticated, service_role;
+grant execute on function public.registrar_entrega(text, text, text, text, numeric, integer, text, double precision, double precision, double precision) to anon, authenticated, service_role;
+grant execute on function public.canjear_puntos(text, text, integer, integer, text) to anon, authenticated, service_role;
+grant execute on function public.registrar_reporte_mapa(text, text, text, double precision, double precision, double precision, numeric) to anon, authenticated, service_role;
+grant execute on function public.listar_reportes_mapa() to anon, authenticated, service_role;

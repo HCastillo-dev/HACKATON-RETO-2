@@ -42,8 +42,8 @@
 
       <section class="view" id="view-reciclador">
         <div class="view-heading"><div><span class="eyebrow">PORTAL DEL RECICLADOR</span><h1>Tu trabajo <em>vale.</em></h1></div><span class="context-label">Cartagena, Colombia</span></div>
-        <div class="auth-gate" data-auth-gate="reciclador" hidden>
-          <div class="auth-card"><span class="role-icon green-icon">♧</span><span class="eyebrow">ACCESO DE RECICLADOR</span><h2>Ingresa con tu cédula</h2><p>Si ya tienes perfil, entra directo. Si es tu primera vez, completa tu nombre para crear uno.</p><form data-auth-form="reciclador"><label class="field"><span>Número de cédula</span><input name="cedula" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" required placeholder="Solo números"></label><label class="field auth-name" hidden><span>Nombre completo</span><input name="nombre" autocomplete="name" minlength="2" maxlength="80" placeholder="Tu nombre"></label><div class="form-error" aria-live="polite"></div><button class="button button-primary" type="submit">Continuar <span>→</span></button></form></div>
+                <div class="auth-gate" data-auth-gate="reciclador" hidden>
+          <div class="auth-card"><span class="role-icon green-icon">♻</span><span class="eyebrow">ACCESO DE RECICLADOR</span><h2>Ingresa con tu cédula</h2><p>Acceso habilitado solo para cédulas registradas en el censo oficial del programa.</p><form data-auth-form="reciclador"><label class="field"><span>Número de cédula</span><input name="cedula" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" required placeholder="Solo números"></label><div class="form-error" aria-live="polite"></div><button class="button button-primary" type="submit">Ingresar <span>→</span></button></form></div>
         </div>
         <div class="role-content" id="recycler-content" hidden>
           <section class="identity-card">
@@ -58,8 +58,8 @@
 
       <section class="view" id="view-organizacion">
         <div class="view-heading"><div><span class="eyebrow">PORTAL DE ORGANIZACIONES</span><h1>Consolida y <em>conecta.</em></h1></div><span class="context-label">Decreto 1381 de 2024</span></div>
-        <div class="auth-gate" data-auth-gate="organizacion" hidden>
-          <div class="auth-card"><span class="role-icon amber-icon">▦</span><span class="eyebrow">ACCESO DE ORGANIZACIÓN</span><h2>Ingresa con tu cédula</h2><p>Usa la cédula del representante para entrar o crear el perfil de la organización.</p><form data-auth-form="organizacion"><label class="field"><span>Cédula del representante</span><input name="cedula" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" required placeholder="Solo números"></label><label class="field auth-name" hidden><span>Nombre de la organización</span><input name="nombre" autocomplete="organization" minlength="2" maxlength="80" placeholder="Nombre del centro u organización"></label><div class="form-error" aria-live="polite"></div><button class="button button-primary" type="submit">Continuar <span>→</span></button></form></div>
+                <div class="auth-gate" data-auth-gate="organizacion" hidden>
+          <div class="auth-card"><span class="role-icon amber-icon">🏢</span><span class="eyebrow">ACCESO DE ORGANIZACIÓN</span><h2>Ingresa con tu cédula</h2><p>Acceso habilitado solo para representantes registrados en el censo oficial del programa.</p><form data-auth-form="organizacion"><label class="field"><span>Cédula del representante</span><input name="cedula" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" required placeholder="Solo números"></label><div class="form-error" aria-live="polite"></div><button class="button button-primary" type="submit">Ingresar <span>→</span></button></form></div>
         </div>
         <div class="role-content" id="organization-content" hidden>
           <p class="profile-line">Sesión activa: <strong id="organization-name">—</strong></p>
@@ -80,6 +80,44 @@
         <div class="view-heading"><div><span class="eyebrow">MARKETPLACE B2B · CARTAGENA</span><h1>Material con <em>trazabilidad.</em></h1></div><span class="context-label">Explora sin registro</span></div>
         <section class="section-panel market-panel"><div class="section-title"><div><span class="eyebrow">LOTE DISPONIBLE</span><h2>Abastecimiento circular</h2></div><label class="filter-field"><span>Categoría</span><select id="category-filter"><option value="">Todas las categorías</option></select></label></div><div class="market-grid" id="market-lots"><p class="empty-state">Cargando lotes disponibles…</p></div></section>
         <p class="market-disclosure">El material se paga al centro de acopio. La empresa suma el 10% de impacto: 6% para Puntos Verdes y 4% para sostenibilidad de la plataforma.</p>
+      </section>
+
+      <section class="view" id="view-admin-panel-ctg">
+        <div class="view-heading"><div><span class="eyebrow">ADMINISTRACIÓN</span><h1>Panel de <em>censo oficial.</em></h1></div><span class="context-label">Acceso restringido</span></div>
+        <div class="auth-gate" id="admin-gate">
+          <div class="auth-card"><span class="role-icon blue-icon">🔒</span><span class="eyebrow">PANEL ADMINISTRATIVO</span><h2>Clave maestra</h2><p>Ingresa la clave maestra para gestionar el censo de recicladores y organizaciones autorizadas.</p><form id="admin-login-form"><label class="field"><span>Clave maestra de administrador</span><input name="clave" type="password" required minlength="4" autocomplete="current-password" placeholder="Clave maestra"></label><div class="form-error" aria-live="polite"></div><button class="button button-primary" type="submit">Ingresar al panel <span>→</span></button></form></div>
+        </div>
+        <div class="role-content" id="admin-content" hidden>
+          <section class="section-panel">
+            <div class="section-title"><div><span class="eyebrow">REGISTRO MANUAL</span><h2>Autorizar persona</h2></div><button class="button button-outline button-small" id="admin-logout">Cerrar sesión admin</button></div>
+            <form id="admin-user-form" class="clean-form">
+              <div class="field-row">
+                <label class="field"><span>Cédula</span><input name="cedula" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" required placeholder="Solo números"></label>
+                <label class="field"><span>Nombre completo</span><input name="nombre" required minlength="2" maxlength="80" placeholder="Nombre"></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>Rol</span><select name="rol" required><option value="reciclador">Reciclador</option><option value="organizacion">Organización</option></select></label>
+                <label class="field"><span>Organización asociada</span><input name="organizacion_asociada" maxlength="120" placeholder="Ej. Asociación Recicla Cartagena"></label>
+              </div>
+              <label class="field"><span>Puntos iniciales</span><input name="puntos_iniciales" type="number" min="0" step="1" value="0"></label>
+              <button class="button button-primary" type="submit">Registrar persona autorizada <span>→</span></button>
+              <p class="form-feedback" aria-live="polite"></p>
+            </form>
+          </section>
+          <section class="section-panel">
+            <div class="section-title"><div><span class="eyebrow">CARGA MASIVA</span><h2>Importar censo CSV</h2></div><button class="button button-outline button-small" id="admin-download-template">Descargar plantilla CSV de ejemplo</button></div>
+            <p class="subtle-text">Formato: <code>cedula,nombre,rol,organizacion</code> (coma o punto y coma). Roles válidos: <code>reciclador</code>, <code>organizacion</code>.</p>
+            <div class="clean-form">
+              <label class="field"><span>Archivo CSV</span><input id="admin-csv-input" type="file" accept=".csv,text/csv"></label>
+              <button class="button button-primary" id="admin-import-csv" type="button">Importar Censo CSV <span>→</span></button>
+              <p class="form-feedback" id="admin-csv-feedback" aria-live="polite"></p>
+            </div>
+          </section>
+          <section class="section-panel">
+            <div class="section-title"><div><span class="eyebrow">CENSO REGISTRADO</span><h2>Usuarios autorizados</h2></div><button class="button button-outline button-small" id="admin-refresh-users">Actualizar</button></div>
+            <div class="table-wrap"><table><thead><tr><th>Cédula</th><th>Nombre</th><th>Rol</th><th>Organización asociada</th><th>Puntos</th></tr></thead><tbody id="admin-users-table"><tr><td colspan="5" class="empty-row">Ingresa la clave maestra para ver el censo.</td></tr></tbody></table></div>
+          </section>
+        </div>
       </section>
     </main>
 
