@@ -1,5 +1,5 @@
-const API_URL = window.ECONOVA_API_URL || 'http://localhost:3000/api';
-const ROUTES = ['inicio', 'reciclador', 'organizacion', 'empresa'];
+const API_URL = window.ECONOVA_API_URL || '/api';
+const ROUTES = ['inicio', 'reciclador', 'organizacion', 'empresa', 'admin-panel-ctg'];
 const ROLE_LABELS = { reciclador: 'reciclador', organizacion: 'organización' };
 const ZONES = [
   'La Boquilla / Playas',
@@ -20,6 +20,8 @@ const state = {
   rewards: [],
   maps: {},
   selectedLot: null,
+  adminKey: sessionStorage.getItem('cartagena-circular:admin-key') || '',
+  adminUsers: [],
 };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -116,23 +118,18 @@ async function restoreSession(role, cedula) {
   try {
     const result = await request('/usuarios/consultar', {
       method: 'POST',
-      body: JSON.stringify({ cedula }),
+      body: JSON.stringify({ cedula, rol: role }),
     });
     const profile = result.usuario;
-    if (!profile) {
+    if (!profile || profile.rol !== role) {
       sessionStorage.removeItem(`cartagena-circular:${role}`);
-      showAuthGate(role, 'No encontramos este perfil. Ingresa tu nombre para registrarlo.');
-      return;
-    }
-    if (profile.rol !== role) {
-      sessionStorage.removeItem(`cartagena-circular:${role}`);
-      showAuthGate(role, `Esta cédula pertenece al perfil de ${ROLE_LABELS[profile.rol] || profile.rol}.`);
+      showAuthGate(role, ACCESS_DENIED_MESSAGE);
       return;
     }
     enterRole(profile);
   } catch (error) {
     sessionStorage.removeItem(`cartagena-circular:${role}`);
-    showAuthGate(role, error.message);
+    showAuthGate(role, error.message || ACCESS_DENIED_MESSAGE);
   }
 }
 
@@ -155,8 +152,6 @@ async function handleLogin(event) {
   const form = event.currentTarget;
   const role = form.dataset.authForm;
   const cedula = new FormData(form).get('cedula').toString().trim();
-  const nameInput = $('.auth-name input', form);
-  const nameField = $('.auth-name', form);
   const errorNode = $('.form-error', form);
   const submit = $('button[type="submit"]', form);
   errorNode.textContent = '';
@@ -165,30 +160,15 @@ async function handleLogin(event) {
   try {
     const result = await request('/usuarios/consultar', {
       method: 'POST',
-      body: JSON.stringify({ cedula }),
+      body: JSON.stringify({ cedula, rol: role }),
     });
-    let profile = result.usuario;
-    if (profile && profile.rol !== role) {
-      throw new Error(`Esta cédula ya está registrada como ${ROLE_LABELS[profile.rol] || profile.rol}.`);
-    }
-    if (!profile) {
-      if (!nameField.hidden && nameInput.value.trim().length >= 2) {
-        profile = await request('/usuarios', {
-          method: 'POST',
-          body: JSON.stringify({ cedula, nombre: nameInput.value.trim(), rol: role }),
-        });
-      } else {
-        nameField.hidden = false;
-        nameInput.required = true;
-        nameInput.focus();
-        submit.textContent = 'Crear perfil y entrar →';
-        errorNode.textContent = 'Primera visita: escribe tu nombre para crear el perfil.';
-        return;
-      }
+    const profile = result.usuario;
+    if (!profile || profile.rol !== role) {
+      throw new Error(ACCESS_DENIED_MESSAGE);
     }
     enterRole(profile);
   } catch (error) {
-    errorNode.textContent = error.message;
+    errorNode.textContent = error.message || ACCESS_DENIED_MESSAGE;
   } finally {
     submit.disabled = false;
   }
@@ -605,6 +585,146 @@ $('#modal-backdrop').addEventListener('click', (event) => { if (event.target.id 
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
 window.addEventListener('hashchange', renderRoute);
 updateRoleTabs();
+
+function renderAdminPanel() {
+  const gate = $('#admin-gate');
+  const content = $('#admin-content');
+  if (!gate || !content) return;
+  const logged = Boolean(state.adminKey);
+  gate.hidden = logged;
+  content.hidden = !logged;
+  if (logged) loadAdminUsers();
+}
+
+async function adminLogin(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const clave = new FormData(form).get('clave').toString();
+  const errorNode = $('.form-error', form);
+  const submit = $('button[type="submit"]', form);
+  errorNode.textContent = '';
+  submit.disabled = true;
+  try {
+    await request('/admin/login', { method: 'POST', body: JSON.stringify({ clave }) });
+    state.adminKey = clave;
+    sessionStorage.setItem('cartagena-circular:admin-key', clave);
+    form.reset();
+    renderAdminPanel();
+    showToast('Acceso administrativo concedido.');
+  } catch (error) {
+    errorNode.textContent = error.message || 'Clave maestra incorrecta.';
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+function adminLogout() {
+  state.adminKey = '';
+  state.adminUsers = [];
+  sessionStorage.removeItem('cartagena-circular:admin-key');
+  renderAdminPanel();
+}
+
+async function loadAdminUsers() {
+  const tbody = $('#admin-users-table');
+  if (!tbody || !state.adminKey) return;
+  try {
+    const response = await request('/admin/usuarios', { headers: { 'x-admin-key': state.adminKey } });
+    state.adminUsers = response.usuarios || [];
+    renderAdminUsers();
+  } catch (error) {
+    if (error.status === 401) {
+      showToast('Sesión administrativa inválida. Ingresa la clave nuevamente.', 'error');
+      adminLogout();
+      return;
+    }
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-row">No se pudo cargar el censo.</td></tr>';
+    showToast(error.message, 'error');
+  }
+}
+
+function renderAdminUsers() {
+  const tbody = $('#admin-users-table');
+  if (!tbody) return;
+  if (!state.adminUsers.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-row">No hay usuarios autorizados registrados.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = state.adminUsers.map((user) => '<tr><td>' + escapeHtml(user.cedula) + '</td><td>' + escapeHtml(user.nombre) + '</td><td>' + escapeHtml(user.rol) + '</td><td>' + escapeHtml(user.organizacion_asociada || '-') + '</td><td>' + formatNumber(user.puntos_verdes || 0) + '</td></tr>').join('');
+}
+
+async function submitAdminUser(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  data.puntos_iniciales = Number(data.puntos_iniciales || 0);
+  setFormFeedback(form, 'Guardando usuario autorizado…');
+  try {
+    await request('/admin/usuarios', {
+      method: 'POST',
+      headers: { 'x-admin-key': state.adminKey },
+      body: JSON.stringify(data),
+    });
+    form.reset();
+    const pointsInput = form.querySelector('[name="puntos_iniciales"]');
+    if (pointsInput) pointsInput.value = '0';
+    setFormFeedback(form, 'Usuario autorizado registrado correctamente.');
+    await loadAdminUsers();
+    showToast('Usuario autorizado registrado.');
+  } catch (error) {
+    if (error.status === 401) { adminLogout(); }
+    setFormFeedback(form, error.message, true);
+  }
+}
+
+function downloadAdminCsvTemplate() {
+  const sample = 'cedula,nombre,rol,organizacion\n1047412345,Carlos Perez,reciclador,Asociacion Recicla Cartagena\n1047498765,Maria Gomez,organizacion,Centro Acopio El Bosque\n';
+  const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'plantilla-censo-cartagena.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function importAdminCsv() {
+  const input = $('#admin-csv-input');
+  const feedback = $('#admin-csv-feedback');
+  const button = $('#admin-import-csv');
+  if (!input || !feedback) return;
+  const file = input.files && input.files[0];
+  if (!file) {
+    feedback.textContent = 'Selecciona un archivo CSV para importar.';
+    feedback.style.color = '#aa4639';
+    return;
+  }
+  feedback.textContent = 'Importando censo CSV…';
+  feedback.style.color = '';
+  if (button) button.disabled = true;
+  try {
+    const csv = await file.text();
+    const result = await request('/admin/usuarios/csv', {
+      method: 'POST',
+      headers: { 'x-admin-key': state.adminKey },
+      body: JSON.stringify({ csv }),
+    });
+    feedback.textContent = result.mensaje + (result.resumen && result.resumen.errores && result.resumen.errores.length ? ' Detalles: ' + result.resumen.errores.slice(0, 4).join(' | ') : '');
+    feedback.style.color = result.resumen && result.resumen.invalidos ? '#aa4639' : '';
+    input.value = '';
+    await loadAdminUsers();
+    showToast(result.mensaje);
+  } catch (error) {
+    if (error.status === 401) { adminLogout(); }
+    feedback.textContent = error.message;
+    feedback.style.color = '#aa4639';
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 
 $$('.zone-select').forEach((select) => {
   select.innerHTML = ZONES.map((zone) => `<option value="${escapeHtml(zone)}">${escapeHtml(zone)}</option>`).join('');

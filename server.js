@@ -10,12 +10,43 @@ const preciosRouter = require('./src/routes/precios');
 const { createMarketplaceRouter } = require('./src/routes/marketplace');
 const { router: portalRouter } = require('./src/routes/portal');
 
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+
 function createApp(options = {}) {
   const app = express();
   const dataStore = options.dataStore || new DataStore();
 
   app.disable('x-powered-by');
-  app.use(cors({ origin: '*' }));
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader(
+      'Content-Security-Policy',
+      [
+        "default-src 'self'",
+        "base-uri 'self'",
+        "frame-ancestors 'self'",
+        "object-src 'none'",
+        "script-src 'self' https://unpkg.com",
+        "style-src 'self' https://unpkg.com",
+        "img-src 'self' data: blob: https://*.tile.openstreetmap.org",
+        "connect-src 'self' https://unpkg.com https://*.tile.openstreetmap.org",
+        "font-src 'self' data:",
+        "form-action 'self'",
+      ].join('; '),
+    );
+    next();
+  });
+  app.use(cors({
+    origin: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : '*',
+    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  }));
   app.use(express.json({ limit: '256kb' }));
   app.use('/api', (req, res, next) => {
     req.dataStore = dataStore;
@@ -54,22 +85,26 @@ function createApp(options = {}) {
   });
 
   app.get('/runtime-config.js', (req, res) => {
-    const apiUrl = process.env.API_URL || 'http://localhost:3000/api';
-    res.type('application/javascript').send(`window.ECONOVA_API_URL = ${JSON.stringify(apiUrl)};`);
+    const apiUrl = process.env.API_URL || '/api';
+    const safeApiUrl = typeof apiUrl === 'string' && /^(https?:\/\/|\/)/.test(apiUrl) ? apiUrl : '/api';
+    res.type('application/javascript').send(`window.ECONOVA_API_URL = ${JSON.stringify(safeApiUrl)};`);
   });
 
   app.get('/demo-qr', async (req, res, next) => {
-    const text = typeof req.query.text === 'string' ? req.query.text : '';
-    if (!text || text.length > 200) {
-      return res.status(400).json({ error: 'El contenido del código QR debe tener entre 1 y 200 caracteres.' });
+    const text = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+    // Solo permitimos identificadores/códigos esperados para evitar abuso del endpoint como renderer arbitrario.
+    if (!/^[A-Za-z0-9:_-]{1,80}$/.test(text)) {
+      return res.status(400).json({ error: 'El contenido del código QR no es válido.' });
     }
 
     try {
       const svg = await QRCode.toString(text, {
         type: 'svg',
         margin: 1,
+        errorCorrectionLevel: 'M',
         color: { dark: '#17392c', light: '#ffffff' },
       });
+      res.setHeader('Cache-Control', 'no-store');
       return res.type('image/svg+xml').send(svg);
     } catch (error) {
       return next(error);
@@ -103,8 +138,15 @@ function createApp(options = {}) {
   app.use('/api/precios', preciosRouter);
   app.use('/api', portalRouter);
   app.use('/api/marketplace', createMarketplaceRouter(dataStore));
-  app.use('/demo-data', express.static(path.join(__dirname, 'data'), { index: false }));
-  app.use(express.static(path.join(__dirname, 'public')));
+  // Exponer solo el dataset público de referencia; nunca archivos de estado local (PII).
+  app.get('/demo-data/fallback-2025-05.json', (req, res) => {
+    res.sendFile(path.join(__dirname, 'data', 'fallback-2025-05.json'));
+  });
+  app.use(express.static(path.join(__dirname, 'public'), {
+    index: false,
+    dotfiles: 'deny',
+    etag: true,
+  }));
 
   app.use((req, res) => {
     res.status(404).json({
@@ -126,8 +168,9 @@ function createApp(options = {}) {
       });
     }
 
-    if (error.status && error.status < 500) {
-      return res.status(error.status).json({
+    const status = Number(error?.status) || 500;
+    if (status >= 400 && status < 500) {
+      return res.status(status).json({
         error: {
           codigo: error.code || error.name || 'VALIDACION',
           mensaje: error.message,
@@ -136,10 +179,10 @@ function createApp(options = {}) {
     }
 
     console.error('[api] Error no controlado:', error);
-    return res.status(error.status || 500).json({
+    return res.status(500).json({
       error: {
-        codigo: error.code || 'ERROR_INTERNO',
-        mensaje: error.status ? error.message : 'Ocurrió un error inesperado. Intenta nuevamente.',
+        codigo: 'ERROR_INTERNO',
+        mensaje: 'Ocurrió un error inesperado. Intenta nuevamente.',
       },
     });
   });

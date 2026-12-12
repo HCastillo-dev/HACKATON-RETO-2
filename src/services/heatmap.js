@@ -80,9 +80,17 @@ async function getOpenDataPoints() {
 async function getHeatmap(store) {
   const [reports, openData] = await Promise.all([store.listMapReports(), getOpenDataPoints()]);
   const platformPoints = reports.map((report) => ({
-    ...report,
-    nombre: report.nombre || report.tipo || 'Reporte ciudadano / recolecciÃ³n',
+    id: report.id,
+    latitud: report.latitud,
+    longitud: report.longitud,
+    intensidad: report.intensidad,
+    zona: report.zona || '',
+    nombre: report.tipo || 'Reporte ciudadano / recolección',
     fuente: report.fuente || 'reporte_plataforma',
+    cantidad_kg: report.cantidad_kg ?? null,
+    material_nombre: report.material_nombre || null,
+    categoria: report.categoria || null,
+    created_at: report.created_at || null,
   }));
   return {
     centro: { latitud: 10.3910, longitud: -75.4794 },
